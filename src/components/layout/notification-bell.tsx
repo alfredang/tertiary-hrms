@@ -25,6 +25,7 @@ const ADMIN_TYPES = new Set([
   // HR attendance + compliance alerts
   "ATTENDANCE_ROLLUP",
   "ATTENDANCE_CORRECTION_SUBMITTED",
+  "ATTENDANCE_CORRECTION_APPLIED",
   "HR_COMPLIANCE",
   // Approval requests, who is away today, and finance alerts (22 Nov 2026)
   "TIME_OFF_SUBMITTED",
@@ -81,6 +82,7 @@ const typeIcon: Record<string, React.ReactNode> = {
   ATTENDANCE_MISSED: <AlertTriangle className="h-4 w-4 text-amber-400" />,
   ATTENDANCE_ROLLUP: <AlertTriangle className="h-4 w-4 text-amber-400" />,
   ATTENDANCE_CORRECTION_SUBMITTED: <Clock className="h-4 w-4 text-blue-400" />,
+  ATTENDANCE_CORRECTION_APPLIED: <CalendarCheck className="h-4 w-4 text-green-400" />,
   PAYBACK_SUBMITTED: <RotateCcw className="h-4 w-4 text-blue-400" />,
   TIME_OFF_SUBMITTED: <Clock className="h-4 w-4 text-blue-400" />,
   EXPENSE_SUBMITTED: <Clock className="h-4 w-4 text-blue-400" />,

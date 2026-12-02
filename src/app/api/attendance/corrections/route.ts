@@ -1,9 +1,8 @@
-import { linkWithRequest } from "@/lib/notification-relevance";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized } from "@/lib/mobile-api";
 import { todaySgt } from "@/lib/attendance";
-import { validateCorrection } from "@/lib/attendance-policy";
+import { applyCorrection, validateCorrection } from "@/lib/attendance-policy";
 import { isDemoEmployee } from "@/lib/demo-guard";
 
 export const dynamic = "force-dynamic";
@@ -78,7 +77,11 @@ export async function GET(req: Request) {
   return NextResponse.json(out);
 }
 
-/** POST /api/attendance/corrections — submit a missing clock-in / clock-out for one day. */
+/**
+ * POST /api/attendance/corrections — add a missing clock-in / clock-out for one day.
+ * No admin approval (2 Dec 2026): the times go straight onto that day's AttendancePunch and the
+ * correction is stored as APPROVED (no approver) for the record. Admins get an info notice only.
+ */
 export async function POST(req: Request) {
   const ctx = await getMobileContext();
   if (!ctx) return unauthorized();
@@ -108,16 +111,26 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "You already have a pending correction for that day. Cancel it first to change it." }, { status: 400 });
   }
 
-  const created = await prisma.attendanceCorrection.create({
-    data: {
-      employeeId: ctx.employeeId,
-      date: v.date,
-      kind: v.kind,
-      requestedClockIn: v.clockIn,
-      requestedClockOut: v.clockOut,
-      reason: String(body.reason).trim().slice(0, 500),
-    },
-  });
+  const next = applyCorrection(existing, { requestedClockIn: v.clockIn, requestedClockOut: v.clockOut });
+  const [, created] = await prisma.$transaction([
+    prisma.attendancePunch.upsert({
+      where: { employeeId_date: { employeeId: ctx.employeeId, date: v.date } },
+      create: { employeeId: ctx.employeeId, date: v.date, clockIn: next.clockIn, clockOut: next.clockOut },
+      update: { clockIn: next.clockIn, clockOut: next.clockOut },
+    }),
+    prisma.attendanceCorrection.create({
+      data: {
+        employeeId: ctx.employeeId,
+        date: v.date,
+        kind: v.kind,
+        requestedClockIn: v.clockIn,
+        requestedClockOut: v.clockOut,
+        reason: String(body.reason).trim().slice(0, 500),
+        status: "APPROVED",
+        approvedAt: new Date(),
+      },
+    }),
+  ]);
 
   try {
     const [emp, approvers] = await Promise.all([
@@ -131,10 +144,10 @@ export async function POST(req: Request) {
     await prisma.notification.createMany({
       data: approvers.map((u) => ({
         userId: u.id,
-        title: "Missing Punch Correction",
-        message: `${emp?.name ?? "An employee"} submitted a missing ${what} for ${date}: ${created.reason}`,
-        type: "ATTENDANCE_CORRECTION_SUBMITTED",
-        link: linkWithRequest("/timesheet/overview", created.id),
+        title: "Missing Punch Added",
+        message: `${emp?.name ?? "An employee"} added a missing ${what} for ${date}: ${created.reason}`,
+        type: "ATTENDANCE_CORRECTION_APPLIED",
+        link: "/timesheet/overview",
       })),
     });
   } catch {

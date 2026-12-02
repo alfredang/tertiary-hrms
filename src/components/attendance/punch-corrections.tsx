@@ -93,7 +93,7 @@ export function MissingPunchPanel() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Could not submit");
-      toast({ title: "Correction submitted", description: "An admin will review your missing punch." });
+      toast({ title: "Missing punch added", description: "Your attendance for that day has been updated." });
       setOpen(false);
       setReason("");
       setClockInTime("");
@@ -143,7 +143,7 @@ export function MissingPunchPanel() {
         <div className="flex items-center justify-between gap-3">
           <div>
             <h2 className="text-white font-semibold">Missing clock-in / clock-out</h2>
-            <p className="text-xs text-gray-400 mt-0.5">Forgot to punch? Ask an admin to add the time for that day.</p>
+            <p className="text-xs text-gray-400 mt-0.5">Forgot to punch? Add the time for that day. It updates your attendance straight away.</p>
           </div>
           {!open && <Button size="sm" onClick={() => startFix()}>New request</Button>}
         </div>

@@ -91,7 +91,7 @@ async function runReminder() {
 <p>Hi ${escapeHtml(intern.name)},</p>
 <p>${escapeHtml(message)}</p>
 <p style="margin:20px 0;"><a href="${siteUrl()}/attendance" style="display:inline-block;background:#2563eb;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:600;">Open Clock In/Out</a></p>
-<p style="color:#6b7280;font-size:12px;">Interns and accountants must clock in and clock out every workday. A missing punch is reviewed by an admin.</p>
+<p style="color:#6b7280;font-size:12px;">Interns and accountants must clock in and clock out every workday. Add a missing punch on the Clock In/Out page; it updates your attendance straight away.</p>
 <p>- ${escapeHtml(company)}</p>
 </div>`,
       });
