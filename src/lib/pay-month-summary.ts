@@ -20,6 +20,9 @@ import { isInternEmployee } from "@/lib/leave-policy";
 import { holidayKeys } from "@/lib/npl-payback-store";
 import { loadPaybackDays } from "@/lib/payroll-month-end";
 import { mustClockIn } from "@/lib/attendance-policy";
+import { getLeaveProfile, getNplStatus } from "@/lib/leave-allowance";
+import { leaveBalancePeriodWhere } from "@/lib/annual-leave-policy";
+import { buildLeaveBalanceView } from "@/lib/leave-balance-view";
 
 export { AL_CODE, INTERN_MC_REASON_PREFIX, monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
 export type { PayMonthRequest } from "@/lib/leave-month-figures";
@@ -45,6 +48,19 @@ export interface PayMonthSummary {
   clockDays: number;
   /** Interns and accountants without an approver role (`attendance-policy.ts`). */
   mustClockIn: boolean;
+  /**
+   * Balance left today, under each card (Alfred, 26 Nov 2026), from the shared calculator:
+   * annual leave (prorated, without Off In Lieu), No Pay Leave (14 a year), MC (staff: paid MC;
+   * interns: null, their MC comes out of No Pay Leave), Off In Lieu.
+   */
+  balances: {
+    annualLeave: number | null;
+    annualLeaveWorking: { yearly: number; months: number; internship: boolean; earned: number; carriedOver: number; used: number } | null;
+    noPayLeave: number | null;
+    noPayLeaveCap: number | null;
+    mc: number | null;
+    offInLieu: number | null;
+  };
 }
 
 /** "2026-09" → { year: 2026, month: 9 }; null when not a valid month. */
@@ -68,7 +84,7 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
   const from = new Date(Date.UTC(year, month - 1, 1));
   const to = new Date(Date.UTC(year, month, 0, 23, 59, 59));
   const day = { gte: from, lte: new Date(Date.UTC(year, month, 0)) };
-  const [requests, holidays, paybackDays, timeOff, punches] = await Promise.all([
+  const [requests, holidays, paybackDays, timeOff, punches, balances] = await Promise.all([
     prisma.leaveRequest.findMany({
       where: { employeeId, status: "APPROVED", startDate: { lte: to }, endDate: { gte: from } },
       select: { startDate: true, endDate: true, days: true, reason: true, leaveType: { select: { code: true } } },
@@ -77,6 +93,7 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
     loadPaybackDays(employeeId, month, year),
     prisma.timeOffRequest.findMany({ where: { employeeId, status: "APPROVED", date: day }, select: { date: true, hours: true } }),
     prisma.attendancePunch.findMany({ where: { employeeId, date: day }, select: { date: true, clockIn: true } }),
+    loadBalancesToday(employeeId),
   ]);
   const figures = payMonthLeaveFigures(
     requests.map((r) => ({ code: r.leaveType.code, reason: r.reason, startDate: r.startDate, endDate: r.endDate, days: Number(r.days) })),
@@ -91,5 +108,32 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
     paybackDays,
     ...payMonthDayCounts(timeOff.map((t) => ({ date: t.date, hours: Number(t.hours) })), punches, month, year),
     mustClockIn: mustClockIn(employee.user?.roles),
+    balances,
   };
+}
+
+/** Today's balances (never throws: the month's figures still show if this fails). */
+async function loadBalancesToday(employeeId: string): Promise<PayMonthSummary["balances"]> {
+  const empty = { annualLeave: null, annualLeaveWorking: null, noPayLeave: null, noPayLeaveCap: null, mc: null, offInLieu: null };
+  try {
+    const profile = await getLeaveProfile(employeeId);
+    const [rows, npl] = await Promise.all([
+      prisma.leaveBalance.findMany({ where: { employeeId, ...leaveBalancePeriodWhere() }, include: { leaveType: true } }),
+      getNplStatus(employeeId, profile).catch(() => null),
+    ]);
+    const v = buildLeaveBalanceView(rows, profile, npl);
+    return {
+      annualLeave: v.al?.balance ?? null,
+      annualLeaveWorking: v.al
+        ? { yearly: v.al.yearly, months: v.al.months, internship: !!v.al.period, earned: v.al.earned, carriedOver: v.al.carriedOver, used: v.al.used }
+        : null,
+      noPayLeave: v.npl?.balance ?? null,
+      noPayLeaveCap: v.npl?.cap ?? null,
+      mc: v.mc?.balance ?? null,
+      offInLieu: v.offInLieu && v.offInLieu.balance > 0 ? v.offInLieu.balance : null,
+    };
+  } catch (err) {
+    console.error(`pay-month balances failed for ${employeeId}:`, err);
+    return empty;
+  }
 }

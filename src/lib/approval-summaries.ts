@@ -11,6 +11,7 @@ import { leaveBalanceAvailable, type BalanceRowInput } from "@/lib/leave-balance
 import { timeOffReasonLabel, isOffDay } from "@/lib/time-off";
 import type { ResultSummary } from "@/lib/approval-result";
 import { leaveBalancePeriodWhere } from "@/lib/annual-leave-policy";
+import { getPaybackTotals } from "@/lib/npl-payback-store";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const days = (x: number) => `${r2(x)} ${r2(x) === 1 ? "day" : "days"}`;
@@ -40,10 +41,13 @@ export function buildLeaveSummary(args: {
   balances: LeaveBalanceRow[];
   profile: LeaveProfile | null;
   npl: NplStatus | null;
+  /** Interns' paybacks this year (off days worked to make up No Pay Leave or MC): approved and pending days. */
+  payback?: { approved: number; pending: number } | null;
+  /** Interns' time off this year, in hours (Off Days excluded). Shown for interns only. */
+  timeOff?: { taken: number; pending: number } | null;
   asOf?: Date;
 }): ResultSummary {
   const { balances, profile, npl, year } = args;
-  let paidTaken = 0;
   let alBalance: number | null = null;
   let al = { yearly: 0, earned: 0, taken: 0, pending: 0, carried: 0 };
   let mcTaken = 0;
@@ -65,7 +69,6 @@ export function buildLeaveSummary(args: {
       rows.push({ order: 9, cells: [b.leaveType.name, days(taken), days(pend), npl ? days(npl.remaining) : "-"] });
       continue;
     }
-    if (b.leaveType.paid) paidTaken += used;
     if (code === "AL") {
       alBalance = available;
       al = { yearly: Number(b.entitlement ?? 0), earned: proRated ?? 0, taken: used, pending,
@@ -92,14 +95,23 @@ export function buildLeaveSummary(args: {
   const nplTaken = npl?.used ?? 0;
   return {
     heading: `${args.employeeName}: leave summary ${year}`,
-    // Balances first, each saying how it is worked out (Alfred, 24 Nov 2026): AL and MC are
-    // prorated (yearly days × completed months / 12, whole days); No Pay Leave is a flat 14 a year.
+    // In order of importance for pay (Alfred, 26 Nov 2026): Annual Leave, No Pay Leave, MC, Payback,
+    // Time Off; an intern's allowance = (20 − No Pay Leave − MC + Payback) × allowance ÷ 20. Each tile
+    // says how it is worked out: AL and MC prorated (yearly days × completed months / 12, whole days);
+    // No Pay Leave a flat 14 a year. Payback = a weekend / off day worked instead of a No Pay Leave day;
+    // Off In Lieu (a public holiday worked) is separate and shown on the dashboard when there is any.
     stats: [
       {
         label: "Annual leave balance (prorated)",
         value: alBalance == null ? "-" : days(alBalance),
         hint: alBalance == null ? undefined
-          : `${r2(al.earned)} of ${r2(al.yearly)}/yr earned${al.carried ? ` + ${r2(al.carried)} carried` : ""} · ${r2(al.taken)} taken${al.pending ? ` · ${r2(al.pending)} pending` : ""}`,
+          : `${r2(al.earned)} of ${r2(al.yearly)} earned${al.carried ? ` + ${r2(al.carried)} carried` : ""} · ${r2(al.taken)} taken${al.pending ? ` · ${r2(al.pending)} pending` : ""}`,
+      },
+      {
+        label: "No Pay Leave balance",
+        value: npl ? days(npl.remaining) : "-",
+        // Days paid back by working an off day are already taken off "taken".
+        hint: npl ? `${r2(npl.cap)}/yr, not prorated · ${r2(nplTaken)} taken${npl.paidBack ? `, ${r2(npl.paidBack)} paid back` : ""}` : undefined,
       },
       profile?.isIntern
         ? { label: "MC balance (prorated)", value: "None", hint: "Interns: sick leave is No Pay Leave" }
@@ -109,18 +121,27 @@ export function buildLeaveSummary(args: {
           hint: mcBalance == null ? undefined
             : `${r2(mc.earned)} of ${r2(mc.yearly)}/yr earned · ${r2(mcTaken)} taken${mc.pending ? ` · ${r2(mc.pending)} pending` : ""}`,
         },
-      {
-        label: "No Pay Leave balance",
-        value: npl ? days(npl.remaining) : "-",
-        // Days paid back by working an off day are already taken off "taken".
-        hint: npl ? `${r2(npl.cap)}/yr, not prorated · ${r2(nplTaken)} taken${npl.paidBack ? `, ${r2(npl.paidBack)} paid back` : ""}` : undefined,
-      },
-      { label: "Paid leave taken", value: days(paidTaken) },
+      // Payback is for interns only (Alfred, 27 Nov 2026); staff see it only if they still have one.
+      ...(profile?.isIntern || args.payback?.approved || args.payback?.pending
+        ? [{
+          label: "Payback",
+          value: days(args.payback?.approved ?? 0),
+          hint: `Off days worked to make up No Pay Leave or MC${args.payback?.pending ? ` · ${r2(args.payback.pending)} pending` : ""}`,
+        }]
+        : []),
+      ...(profile?.isIntern && args.timeOff
+        ? [{
+          label: "Time off",
+          value: hours(args.timeOff.taken),
+          hint: `Taken in ${year}${args.timeOff.pending ? ` · ${hours(args.timeOff.pending)} pending` : ""}`,
+        }]
+        : []),
     ],
     table: { columns: ["Leave type", "Taken", "Pending", "Balance"], rows: rows.map((r) => r.cells) },
     note: "Annual leave and MC are prorated: yearly days × completed months worked ÷ 12, rounded down to a whole day; " +
       "annual leave resets on 1 January and unused days carry forward for one year. No Pay Leave is a flat 14 days a year, not prorated. " +
-      "Paid leave taken includes MC. Taken includes this decision. Balance = prorated entitlement + carried over − taken − pending.",
+      "A payback is an off day worked instead of a No Pay Leave day: that day no longer counts as taken. " +
+      "Taken includes this decision. Balance = prorated entitlement + carried over − taken − pending.",
   };
 }
 
@@ -136,12 +157,32 @@ export async function loadLeaveSummary(employeeId: string, year: number): Promis
         include: { leaveType: true },
       }),
     ]);
-    const npl = await getNplStatus(employeeId, profile).catch(() => null);
-    return buildLeaveSummary({ employeeName: employee?.name ?? "Staff", year, balances, profile, npl });
+    const [npl, payback, timeOffRows] = await Promise.all([
+      getNplStatus(employeeId, profile).catch(() => null),
+      getPaybackTotals(employeeId, year),
+      profile?.isIntern
+        ? prisma.timeOffRequest.findMany({ where: { employeeId, date: yearRange(year) }, select: { hours: true, status: true, reason: true } })
+        : Promise.resolve(null),
+    ]);
+    const timeOff = timeOffRows ? timeOffHours(timeOffRows) : null;
+    return buildLeaveSummary({ employeeName: employee?.name ?? "Staff", year, balances, profile, npl, payback, timeOff });
   } catch (err) {
     console.error(`leave summary failed for ${employeeId}:`, err);
     return null;
   }
+}
+
+/** Hours of time off taken (approved) and pending; Off Days (whole days, 0 h) are not hours. */
+export function timeOffHours(rows: { hours: { toString(): string } | number; status: string; reason: Parameters<typeof isOffDay>[0] }[]) {
+  let taken = 0;
+  let pending = 0;
+  for (const r of rows) {
+    if (isOffDay(r.reason)) continue;
+    const h = Number(r.hours.toString());
+    if (r.status === "APPROVED") taken += h;
+    else if (r.status === "PENDING") pending += h;
+  }
+  return { taken: r2(taken), pending: r2(pending) };
 }
 
 // ─── Expense claims ─────────────────────────────────────────────────────────

@@ -15,7 +15,7 @@ export const ELEVATED_ROLES = ["ADMIN", "HR", "MANAGER", "ACCOUNTANT", "TRAINER_
 
 export const ELEVATED_ROLE_HOLDERS: Record<string, readonly string[]> = {
   "angch@tertiaryinfotech.com": ELEVATED_ROLES, // Alfred Ang: every role (also previews them)
-  "tansc@tertiaryinfotech.com": ["ADMIN", "TRAINER_ADMIN"], // Tan Soik Ching
+  "tansc@tertiaryinfotech.com": ELEVATED_ROLES, // Tan Soik Ching: every role (Alfred, 26 Nov 2026)
   "jasminetertiary@gmail.com": ["ACCOUNTANT"], // Jasmine Sho, the accountant
   "deepa@tertiaryinfotech.com": ["TRAINER_ADMIN"], // Deepa Arumugam
 };

@@ -5,13 +5,12 @@ import { disallowedRoles, effectiveRoles } from "@/lib/role-policy";
 describe("role policy", () => {
   it("lets the named people keep their roles", () => {
     expect(disallowedRoles("angch@tertiaryinfotech.com", ["ADMIN", "HR", "MANAGER", "ACCOUNTANT", "TRAINER_ADMIN", "INTERN", "STAFF"])).toEqual([]);
-    expect(disallowedRoles("TANSC@tertiaryinfotech.com", ["ADMIN", "TRAINER_ADMIN"])).toEqual([]);
+    expect(disallowedRoles("TANSC@tertiaryinfotech.com", ["ADMIN", "HR", "MANAGER", "ACCOUNTANT", "TRAINER_ADMIN", "STAFF"])).toEqual([]);
     expect(disallowedRoles("jasminetertiary@gmail.com", ["ACCOUNTANT"])).toEqual([]);
     expect(disallowedRoles("deepa@tertiaryinfotech.com", ["STAFF", "TRAINER_ADMIN"])).toEqual([]);
   });
   it("refuses an elevated role for anyone else", () => {
     expect(disallowedRoles("marcus@tertiaryinfotech.com", ["STAFF", "ADMIN"])).toEqual(["ADMIN"]);
-    expect(disallowedRoles("tansc@tertiaryinfotech.com", ["ADMIN", "ACCOUNTANT"])).toEqual(["ACCOUNTANT"]);
     expect(disallowedRoles("deepa@tertiaryinfotech.com", ["HR"])).toEqual(["HR"]);
   });
   it("allows staff and intern for everyone", () => {

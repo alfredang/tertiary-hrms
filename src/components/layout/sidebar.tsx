@@ -55,6 +55,7 @@ type Child = {
   external?: boolean;
   adminOnly?: true;
   financeOnly?: true; // admin view, accountant view, or a real ACCOUNTANT
+  internOrAdmin?: true; // intern view or admin view only (Payback: interns only, Alfred 27 Nov 2026)
   exact?: true; // match the route exactly instead of by prefix
 };
 type NavItem = {
@@ -118,14 +119,15 @@ const navigationGroups: NavGroup[] = [
         children: [
           { name: "Annual Leave", href: "/leave/annual", icon: CalendarDays },
           { name: "Medical Leave", href: "/leave/medical", icon: Stethoscope },
-          // Pay back No Pay Leave by working an off day (staff and interns).
-          { name: "Payback", href: "/leave/payback", icon: RotateCcw },
+          // Pay back No Pay Leave or MC by working an off day: interns only (Alfred, 27 Nov 2026).
+          { name: "Payback", href: "/leave/payback", icon: RotateCcw, internOrAdmin: true as const },
         ],
       },
       { name: "Time Off Application", adminName: "Time Off Approvals", href: "/time-off", icon: Timer, noAccountant: true as const },
       // Clock In/Out and Timesheet: interns, plus the accountant view (Alfred, 20 Nov 2026).
       { name: "Clock In/Out", href: "/attendance", icon: AlarmClock, staffOnly: true as const, allowAccountant: true as const },
-      // Timesheets are for interns (and the accountant view). Staff log weekend / public-holiday work for Off In Lieu on the same page.
+      // Timesheets are for interns (and the accountant view). Staff log public-holiday work for Off In Lieu on the same page
+      // (a public holiday on their working day; Alfred, 27 Nov 2026).
       { name: "Timesheet", href: "/timesheet", icon: ClipboardList, staffOnly: true as const, internOnly: true as const, allowAccountant: true as const },
       { name: "Off In Lieu", href: "/timesheet", icon: ClipboardList, staffOnly: true as const, hideForIntern: true as const },
       // Admin: one Timesheet page (intern clock-in days/hours, missing punches, Off In Lieu approvals)
@@ -363,6 +365,7 @@ export function Sidebar({
                       pathname={pathname}
                       collapsed={collapsed}
                       isAdmin={isAdmin}
+                      isInternView={isInternView}
                       canSeeFinance={canSeeFinance}
                     />
                   ))}
@@ -390,9 +393,11 @@ function TopLevelNavItem({
   pathname,
   collapsed,
   isAdmin,
+  isInternView,
   canSeeFinance,
 }: {
   item: NavItem;
+  isInternView: boolean;
   pathname: string;
   collapsed: boolean;
   isAdmin: boolean;
@@ -401,7 +406,7 @@ function TopLevelNavItem({
   // Children may be admin-gated (e.g. Upload CPF). Drop hidden ones up front so
   // the expand chevron disappears too when nothing is left to show.
   const visibleChildren = item.children?.filter(
-    (c) => (!c.adminOnly || isAdmin) && (!c.financeOnly || canSeeFinance),
+    (c) => (!c.adminOnly || isAdmin) && (!c.financeOnly || canSeeFinance) && (!c.internOrAdmin || isAdmin || isInternView),
   );
   const children = visibleChildren && visibleChildren.length > 0 ? visibleChildren : undefined;
   const isActive = pathname === item.href || pathname.startsWith(item.href + "/");

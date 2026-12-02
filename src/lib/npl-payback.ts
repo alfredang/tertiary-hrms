@@ -1,5 +1,6 @@
-// No Pay Leave payback (Alfred, 20 Nov 2026): a staff member or intern who took No Pay Leave can
-// work one of their off days instead. Once an admin approves it, that day no longer counts as No
+// Payback (Alfred, 20 Nov 2026; interns only and MC too, 27 Nov 2026): an intern who took No Pay
+// Leave or MC can work one of their off days instead. (Off In Lieu is different: staff and interns
+// who work a public holiday falling on their working day; src/lib/off-in-lieu.ts.) Once an admin approves it, that day no longer counts as No
 // Pay Leave taken, so the yearly balance goes back up (13 of 14 left → 14 of 14 left).
 //
 // Pure rules only (no database), shared by the API, the pages and the tests. Dates are the
@@ -119,7 +120,7 @@ export interface PaybackCheck {
 /** Why a payback request cannot be accepted, or null when it is fine. */
 export function paybackProblem(c: PaybackCheck): string | null {
   if (!(PAYBACK_DAY_CHOICES as readonly number[]).includes(c.days)) return "Choose a full day or a half day.";
-  if (!c.nplDay) return "That date is not one of your approved No Pay Leave days.";
+  if (!c.nplDay) return "That date is not one of your approved No Pay Leave or MC days.";
   if (!/^\d{4}-\d{2}-\d{2}$/.test(c.workDate) || Number.isNaN(dateOnly(c.workDate).getTime())) return "Choose the off day you worked.";
   const outstanding = c.nplDay.days - c.alreadyClaimed;
   if (outstanding <= 0) return `Your No Pay Leave on ${prettyDay(c.nplDay.date)} has already been paid back or is waiting for approval.`;

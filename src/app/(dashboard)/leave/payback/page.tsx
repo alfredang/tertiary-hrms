@@ -100,7 +100,7 @@ export default async function PaybackPage() {
         <div>
           {title}
           <p className="text-sm sm:text-base text-gray-400 mt-1 allow-wrap">
-            Staff and interns who worked an off day to pay back No Pay Leave. Approving gives the day back to their No Pay Leave balance.
+            Interns who worked an off day to make up No Pay Leave or MC. Approving adds the day back to their pay, and a No Pay Leave day back to their balance.
           </p>
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -131,14 +131,27 @@ export default async function PaybackPage() {
   const alLeft = alStat ? parseFloat(alStat.value) || 0 : 0;
   const canPayBack = nplDays.some((d) => d.outstanding > 0);
 
+  // Payback is for interns only (Alfred, 27 Nov 2026).
+  if (!profile?.isIntern) {
+    return (
+      <div className="space-y-4">
+        {title}
+        <p className="allow-wrap text-sm text-gray-400">
+          Payback is for interns making up No Pay Leave or MC. Staff who work a public holiday that falls on their
+          working day get Off In Lieu instead.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           {title}
           <p className="text-sm sm:text-base text-gray-400 mt-1 allow-wrap">
-            Took No Pay Leave? Work one of your off days instead, or use annual leave you have earned since, and once approved
-            that day goes back to your No Pay Leave balance.
+            Took No Pay Leave or MC? Work one of your off days instead (or, for No Pay Leave, use annual leave you have
+            earned since) and, once approved, that day is added back to your pay (and a No Pay Leave day back to your balance).
           </p>
         </div>
         {canPayBack && (
@@ -205,7 +218,7 @@ export default async function PaybackPage() {
                   </td>
                   <td className="px-2 sm:px-4 py-3 text-right">
                     <span className="inline-flex items-center justify-end gap-2 whitespace-nowrap">
-                      {alType && alLeft >= 1 && d.days === 1 && d.outstanding >= 1 && (
+                      {alType && alLeft >= 1 && d.kind === "NPL" && d.days === 1 && d.outstanding >= 1 && (
                         <UseAlForNplButton date={d.date} alLeaveTypeId={alType.id} />
                       )}
                       {d.outstanding > 0 && (

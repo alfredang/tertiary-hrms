@@ -8,6 +8,7 @@ import { isDemoEmployee } from "@/lib/demo-guard";
 import { notifyApprovers } from "@/lib/admin-alerts";
 import { sendPaybackApprovalEmail } from "@/lib/approval-email";
 import { getNplStatus } from "@/lib/leave-allowance";
+import { isInternEmployee } from "@/lib/leave-policy";
 import { dateOnly, paybackNoticeMessage, paybackProblem, PAYBACK_NOTICE_TITLE } from "@/lib/npl-payback";
 import { getNplDays, holidayKeys, workDateUsage } from "@/lib/npl-payback-store";
 
@@ -39,8 +40,8 @@ export async function GET() {
   return NextResponse.json(rows);
 }
 
-// POST /api/leave/payback — the signed-in staff member or intern asks to pay back one No Pay
-// Leave day with an off day they worked.
+// POST /api/leave/payback — the signed-in intern asks to pay back one No Pay Leave or MC day with
+// an off day they worked. Interns only.
 export async function POST(req: Request) {
   try {
     const actor = await resolveActor();
@@ -61,11 +62,16 @@ export async function POST(req: Request) {
 
     const year = Number(nplDate.slice(0, 4));
     const [employee, nplDays, holidays, usage] = await Promise.all([
-      prisma.employee.findUnique({ where: { id: employeeId }, select: { name: true, workdays: true } }),
+      prisma.employee.findUnique({ where: { id: employeeId }, select: { name: true, workdays: true, employmentType: true, user: { select: { roles: true } } } }),
       getNplDays(employeeId, year),
       holidayKeys([year]),
       workDateUsage(employeeId, workDate),
     ]);
+    // Payback is for interns only (Alfred, 27 Nov 2026); staff who work a public holiday on a
+    // working day get Off In Lieu instead.
+    if (!employee || !isInternEmployee({ employmentType: employee.employmentType, roles: employee.user?.roles })) {
+      return NextResponse.json({ error: "Payback is for interns only. Staff who work a public holiday on a working day get Off In Lieu." }, { status: 403 });
+    }
     const nplDay = nplDays.find((d) => d.date === nplDate);
     if (nplDay?.alPending) {
       return NextResponse.json({ error: "Annual leave for this No Pay Leave day is waiting for approval." }, { status: 400 });

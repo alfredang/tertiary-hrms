@@ -16,7 +16,8 @@ const bal = (code: string, name: string, paid: boolean, o: Partial<Record<"entit
 });
 
 describe("buildLeaveSummary", () => {
-  it("totals paid leave, AL balance and NPL taken", () => {
+  // Order of importance for pay (Alfred, 26 Nov 2026): Annual Leave, No Pay Leave, MC, Payback, Time Off.
+  it("staff: annual leave, No Pay Leave, MC; no Payback tile without paybacks", () => {
     const s = buildLeaveSummary({
       employeeName: "ANG SEE SIANG",
       year: 2026,
@@ -31,26 +32,33 @@ describe("buildLeaveSummary", () => {
       asOf: new Date("2026-11-12T00:00:00Z"),
     });
     // 12 Nov: 10 complete months → AL 14 × 10/12 = 11.67 → 11 earned, 5 taken → 6; MC the same → 11 − 2 = 9.
-    expect(s.stats[0]).toMatchObject({ label: "Annual leave balance (prorated)", value: "6 days", hint: "11 of 14/yr earned · 5 taken" });
-    expect(s.stats[1]).toMatchObject({ label: "MC balance (prorated)", value: "9 days", hint: "11 of 14/yr earned · 2 taken" });
-    expect(s.stats[2]).toMatchObject({ label: "No Pay Leave balance", value: "13.5 days", hint: "17.5/yr, not prorated · 3 taken" });
-    expect(s.stats[3]).toMatchObject({ label: "Paid leave taken", value: "7 days" });
+    expect(s.stats.map((x) => x.label)).toEqual(["Annual leave balance (prorated)", "No Pay Leave balance", "MC balance (prorated)"]);
+    expect(s.stats[0]).toMatchObject({ value: "6 days", hint: "11 of 14 earned · 5 taken" });
+    expect(s.stats[1]).toMatchObject({ value: "13.5 days", hint: "17.5/yr, not prorated · 3 taken" });
+    expect(s.stats[2]).toMatchObject({ value: "9 days", hint: "11 of 14/yr earned · 2 taken" });
     expect(s.table!.rows.map((r) => r[0])).toEqual(["Annual Leave", "Medical Leave", "No Pay Leave"]);
     // NPL figures come from the requests (npl status), not the stale balance row
     expect(s.table!.rows[2]).toEqual(["No Pay Leave", "3 days", "1 day", "13.5 days"]);
   });
 
-  it("interns: MC balance is None (sick leave is No Pay Leave)", () => {
+  it("interns: AL, No Pay Leave, MC None, Payback, Time Off — in that order", () => {
     const s = buildLeaveSummary({
       employeeName: "INTERN", year: 2026,
       balances: [bal("AL", "Annual Leave", true, { entitlement: 3, used: 0 }), bal("MC", "Medical Leave", true, { entitlement: 14 })],
       profile: { startDate: new Date("2026-01-01"), endDate: null, monthlyLeaveRate: null, isIntern: true },
       npl: { cap: 14, used: 0, pending: 0, remaining: 14 },
+      payback: { approved: 4, pending: 1 },
+      timeOff: { taken: 6.5, pending: 2 },
       asOf: new Date("2026-11-12T00:00:00Z"),
     });
+    expect(s.stats.map((x) => x.label)).toEqual([
+      "Annual leave balance (prorated)", "No Pay Leave balance", "MC balance (prorated)", "Payback", "Time off",
+    ]);
     expect(s.stats[0]).toMatchObject({ value: "2 days" }); // 3 × 10/12 = 2.5 → 2
-    expect(s.stats[1]).toMatchObject({ label: "MC balance (prorated)", value: "None" });
-    expect(s.stats[2]).toMatchObject({ value: "14 days", hint: "14/yr, not prorated · 0 taken" });
+    expect(s.stats[1]).toMatchObject({ value: "14 days", hint: "14/yr, not prorated · 0 taken" });
+    expect(s.stats[2]).toMatchObject({ value: "None" });
+    expect(s.stats[3]).toMatchObject({ value: "4 days", hint: "Off days worked to make up No Pay Leave or MC · 1 pending" });
+    expect(s.stats[4]).toMatchObject({ value: "6.5 h", hint: "Taken in 2026 · 2 h pending" });
   });
 });
 

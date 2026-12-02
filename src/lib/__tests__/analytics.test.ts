@@ -38,6 +38,14 @@ describe("headcountByMonth", () => {
     const rows = headcountByMonth(months, [{ startDate: d("2026-11-25"), endDate: null, intern: false }], now);
     expect(rows[2].staff).toBe(0);
   });
+  it("never counts someone who has left in the current month, even with a future end date", () => {
+    const rows = headcountByMonth(months, [
+      { startDate: d("2026-03-30"), endDate: d("2027-03-15"), intern: true, left: true }, // left early, planned end kept
+      { startDate: d("2026-04-01"), endDate: d("2027-03-31"), intern: true },
+    ], now);
+    expect(rows[2].interns).toBe(1); // Nov (today)
+    expect(rows[1].interns).toBe(2); // Oct: past months still go by the dates
+  });
 });
 
 describe("niceCeil", () => {

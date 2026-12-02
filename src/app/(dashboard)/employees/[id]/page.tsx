@@ -3,7 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { prorateLeave, computeYearlyEntitlement } from "@/lib/utils";
+import { getLeaveProfile, getNplStatus } from "@/lib/leave-allowance";
+import { leaveBalancePeriodWhere } from "@/lib/annual-leave-policy";
+import { buildLeaveBalanceView } from "@/lib/leave-balance-view";
+import { LeaveBalanceCard } from "@/components/employees/leave-balance-card";
 import { format } from "date-fns";
 import { Calendar, DollarSign, FileText, Briefcase, Users } from "lucide-react";
 import { EmployeeDetailEditable } from "@/components/employees/employee-detail-editable";
@@ -11,7 +14,6 @@ import { InternCompensationCard } from "@/components/employees/intern-compensati
 import { StaffCompensationCard } from "@/components/employees/staff-compensation-card";
 import { ManagersCard } from "@/components/employees/managers-card";
 import { AdminOtLogPanel } from "@/components/employees/admin-ot-log-panel";
-import { LeaveBalanceEditDialog } from "@/components/employees/leave-balance-edit-dialog";
 import { ResetPasswordButton } from "@/components/employees/reset-password-button";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { LatestPayslipCard } from "@/components/employees/latest-payslip-card";
@@ -120,6 +122,18 @@ export default async function EmployeeDetailPage({
   const canEdit = isAdmin;
   const latestPay = isAdmin ? (await latestPaySummaries([employee.id]))[employee.id] : undefined;
 
+  // This year's leave: calendar-year rows plus an internship pool covering today.
+  const leaveProfile = await getLeaveProfile(employee.id);
+  const [currentLeaveRows, nplNow] = await Promise.all([
+    prisma.leaveBalance.findMany({ where: { employeeId: employee.id, ...leaveBalancePeriodWhere() }, include: { leaveType: true } }),
+    getNplStatus(employee.id, leaveProfile).catch(() => null),
+  ]);
+  const leaveView = buildLeaveBalanceView(currentLeaveRows, leaveProfile, nplNow);
+  const leaveEditRows = currentLeaveRows.map((b) => ({
+    id: b.id, name: b.leaveType.name, code: b.leaveType.code,
+    entitlement: Number(b.entitlement), carriedOver: Number(b.carriedOver), used: Number(b.used),
+  }));
+
   return (
     <div className="space-y-6">
       {isAdmin && (
@@ -176,105 +190,14 @@ export default async function EmployeeDetailPage({
       {/* Leave Information */}
       {employee.leaveBalances && employee.leaveBalances.length > 0 && (
         <div className="space-y-6">
-          {/* Current Year Leave Balance */}
-          <Card className="bg-gray-950 border-gray-800">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-white">
-                <Calendar className="h-5 w-5" />
-                Leave Balance - {new Date().getFullYear()} (Current Year)
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {employee.leaveBalances
-                  .filter((balance) => balance.year === new Date().getFullYear())
-                  .map((balance) => {
-                    const isAL = balance.leaveType.code === "AL";
-                    const monthlyLeaveRate = employee.monthlyLeaveRate ? Number(employee.monthlyLeaveRate) : null;
-                    // Compute the actual yearly entitlement for display
-                    const displayEntitlement = isAL
-                      ? (monthlyLeaveRate != null && monthlyLeaveRate < 12
-                          ? monthlyLeaveRate
-                          : employee.startDate
-                          ? computeYearlyEntitlement(employee.startDate)
-                          : Number(balance.entitlement))
-                      : Number(balance.entitlement);
-                    const allocation = isAL
-                      ? prorateLeave(Number(balance.entitlement), employee.startDate ?? undefined, monthlyLeaveRate, true)
-                      : Number(balance.entitlement);
-                    const earned = Number(balance.earned ?? 0);
-                    const totalBalance = allocation + earned + Number(balance.carriedOver) - Number(balance.used) - Number(balance.pending);
-                    return (
-                      <div key={balance.id} className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <p className="font-medium text-white">{balance.leaveType.name}</p>
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant="outline" className="text-gray-400 border-gray-700">
-                              {balance.leaveType.code}
-                            </Badge>
-                            <LeaveBalanceEditDialog
-                              employeeId={employee.id}
-                              leaveBalanceId={balance.id}
-                              leaveTypeName={balance.leaveType.name}
-                              leaveTypeCode={balance.leaveType.code}
-                              currentEntitlement={Number(balance.entitlement)}
-                              currentCarriedOver={Number(balance.carriedOver)}
-                              currentUsed={Number(balance.used)}
-                            />
-                          </div>
-                        </div>
-                        <div className="space-y-1 text-sm">
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Entitlement:</span>
-                            <span className="text-white font-medium">
-                              {displayEntitlement} days
-                            </span>
-                          </div>
-                          {isAL && allocation !== displayEntitlement && (
-                            <div className="flex justify-between">
-                              <span className="text-gray-400">Allocation:</span>
-                              <span className="text-cyan-400 font-medium">
-                                {allocation} days <span className="text-gray-500 text-xs">(prorated)</span>
-                              </span>
-                            </div>
-                          )}
-                          {earned > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-gray-400">Earned (OT):</span>
-                              <span className="text-emerald-400 font-medium">+{earned} days</span>
-                            </div>
-                          )}
-                          {Number(balance.carriedOver) > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-gray-400">Carried Over:</span>
-                              <span className="text-blue-400 font-medium">+{Number(balance.carriedOver)} days</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between">
-                            <span className="text-gray-400">Used:</span>
-                            <span className="text-orange-400 font-medium">{Number(balance.used)} days</span>
-                          </div>
-                          {Number(balance.pending) > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-gray-400">Pending:</span>
-                              <span className="text-amber-400 font-medium">{Number(balance.pending)} days</span>
-                            </div>
-                          )}
-                          <div className="pt-2 border-t border-gray-800">
-                            <div className="flex justify-between">
-                              <span className="text-gray-300 font-medium">Remaining:</span>
-                              <span className={`font-bold ${totalBalance > 0 ? 'text-green-400' : 'text-red-400'}`}>
-                                {totalBalance} days
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
-            </CardContent>
-          </Card>
+          {/* This year's balances, from the shared calculator, each saying how it is worked out
+              (Alfred, 26 Nov 2026: the old card was confusing). */}
+          <LeaveBalanceCard
+            employeeId={employee.id}
+            year={new Date().getFullYear()}
+            view={leaveView}
+            editRows={leaveEditRows}
+          />
 
           {/* Last Year Leave Balance */}
           {employee.leaveBalances.some((b) => b.year === new Date().getFullYear() - 1) && (
@@ -393,12 +316,13 @@ export default async function EmployeeDetailPage({
             </Card>
           )}
 
-          {/* OT Work Log — admin can record weekend/PH work days */}
+          {/* Off In Lieu: public holidays worked on a working day (staff and interns). Weekend / off-day work is a
+              Payback (interns), not recorded here (Alfred, 27 Nov 2026). */}
           <Card className="bg-gray-950 border-gray-800">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-white">
                 <Briefcase className="h-5 w-5" />
-                OT Work Log
+                Off In Lieu (Public Holidays Worked)
               </CardTitle>
             </CardHeader>
             <CardContent>

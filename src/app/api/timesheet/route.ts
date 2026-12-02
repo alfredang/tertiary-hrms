@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { earnsOffInLieu } from "@/lib/off-in-lieu";
 
 function parseUTC(dateStr: string): Date {
   const [y, m, d] = dateStr.split("-").map(Number);
@@ -135,6 +136,7 @@ export async function POST(req: Request) {
     where: { date: { gte: weekStart, lte: weekEnd }, countryCode: "SG" },
   });
   const holidayDates = new Set(holidays.map((h) => fmtKey(h.date)));
+  const worker = await prisma.employee.findUnique({ where: { id: employeeId }, select: { workdays: true } });
 
   for (const entry of entries) {
     const dateKey = entry.date.slice(0, 10);
@@ -151,12 +153,15 @@ export async function POST(req: Request) {
 
     const phName = holidays.find((h) => fmtKey(h.date) === dateKey)?.name ?? null;
     const type = holidayDates.has(dateKey) ? "PUBLIC_HOLIDAY" : "WEEKEND";
+    // Off In Lieu only for a public holiday on the person's working day (Alfred, 27 Nov 2026); other
+    // off days worked are hours only (an intern can use them to pay back No Pay Leave or MC).
+    const otCredited = earnsOffInLieu(worker?.workdays, dateKey, holidayDates) ? otForHours(entry.hours) : 0;
 
     await prisma.timesheetEntry.upsert({
       where: { employeeId_date: { employeeId, date: d } },
       update: {
         hours: entry.hours,
-        otCredited: otForHours(entry.hours),
+        otCredited,
         status: "PENDING",
         adminComment: null,
       },
@@ -164,7 +169,7 @@ export async function POST(req: Request) {
         employeeId,
         date: d,
         hours: entry.hours,
-        otCredited: otForHours(entry.hours),
+        otCredited,
         status: "PENDING",
       },
     });
