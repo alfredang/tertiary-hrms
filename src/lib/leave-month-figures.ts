@@ -49,3 +49,27 @@ export function payMonthLeaveFigures(
   }
   return { annualLeaveDays: al.toNumber(), noPayLeaveDays: npl.toNumber(), mcDays: mc.toNumber() };
 }
+
+/**
+ * Pure: Time Off and Clock In/Out days of one month (Alfred, 2 Dec 2026). Dates are the @db.Date
+ * columns (the Singapore calendar day stored as UTC midnight). Time Off counts each date with an
+ * approved request once, with the hours summed; Clock In/Out counts each date with a clock-in.
+ */
+export function payMonthDayCounts(
+  timeOff: { date: Date; hours: number }[],
+  punches: { date: Date; clockIn: Date | null }[],
+  month: number,
+  year: number,
+): { timeOffDays: number; timeOffHours: number; clockDays: number } {
+  const prefix = `${monthKey(year, month)}-`;
+  const key = (d: Date) => d.toISOString().slice(0, 10);
+  const offDates = new Set<string>();
+  let hours = new Decimal(0);
+  for (const t of timeOff) {
+    if (!key(t.date).startsWith(prefix)) continue;
+    offDates.add(key(t.date));
+    hours = hours.plus(t.hours);
+  }
+  const clockDates = new Set(punches.filter((p) => p.clockIn && key(p.date).startsWith(prefix)).map((p) => key(p.date)));
+  return { timeOffDays: offDates.size, timeOffHours: hours.toNumber(), clockDays: clockDates.size };
+}

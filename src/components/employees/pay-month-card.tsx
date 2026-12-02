@@ -12,6 +12,8 @@ const monthKey = (year: number, month: number) => `${year}-${String(month).padSt
  * The month's figures for working out this person's pay (Alfred, 26 Nov 2026), with a month filter:
  * Annual Leave, No Pay Leave, MC ("No Pay MC" for interns, "Paid MC" for staff) and Payback (off days
  * worked). Figures from `GET /api/employees/{id}/pay-month`, counted the way the payslip counts them.
+ * Then Time Off (dates with approved time off, and their hours) and Clock In/Out (dates clocked in)
+ * (Alfred, 2 Dec 2026); an older server without them shows the four.
  */
 export function PayMonthCard({ employeeId }: { employeeId: string }) {
   const now = new Date();
@@ -42,6 +44,15 @@ export function PayMonthCard({ employeeId }: { employeeId: string }) {
         { label: "No Pay Leave", value: data.noPayLeaveDays, hint: "Deducted", color: "#64748b" },
         { label: data.mcLabel, value: data.mcDays, hint: data.mcPaid ? "Paid" : "Deducted", color: "#ec4899" },
         { label: "Payback", value: data.paybackDays, hint: "Off days worked, added back", color: "#10b981" },
+        ...(data.timeOffDays == null
+          ? []
+          : [
+              { label: "Time Off", value: data.timeOffDays, hint: `${Math.round((data.timeOffHours ?? 0) * 100) / 100} h approved`, color: "#8b5cf6" },
+              {
+                label: "Clock In/Out", value: data.clockDays ?? 0, color: "#0ea5e9",
+                hint: data.mustClockIn || data.clockDays ? "Days clocked in" : "Not required to clock in",
+              },
+            ]),
       ]
     : [];
 
@@ -68,8 +79,8 @@ export function PayMonthCard({ employeeId }: { employeeId: string }) {
         {error ? (
           <p className="text-sm text-red-400">{error}</p>
         ) : (
-          <div className={`grid grid-cols-2 gap-3 sm:grid-cols-4 ${loading ? "opacity-50" : ""}`}>
-            {(tiles.length ? tiles : [1, 2, 3, 4].map((i) => ({ label: "…".repeat(i), value: 0, hint: "", color: "#6b7280" }))).map((t) => (
+          <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 ${loading ? "opacity-50" : ""}`}>
+            {(tiles.length ? tiles : [1, 2, 3, 4, 5, 6].map((i) => ({ label: "…".repeat(i), value: 0, hint: "", color: "#6b7280" }))).map((t) => (
               <div key={t.label} className="rounded-xl border border-gray-800 p-3">
                 <div className="flex items-center gap-1.5 text-xs text-gray-400">
                   <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: t.color }} />

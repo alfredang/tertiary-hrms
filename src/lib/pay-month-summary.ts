@@ -1,12 +1,14 @@
 // One person's month at a glance, for working out their pay (Alfred, 26 Nov 2026): the four figures
 // that move a payout, for the month picked on the person page (web `/employees/[id]`, the apps' Team →
-// person page). Time Off is not one of them.
+// person page), plus Time Off and Clock In/Out days (Alfred, 2 Dec 2026), which do not move pay.
 //
 //   Annual Leave  — approved AL days in the month (paid; shown so the month is complete).
 //   No Pay Leave  — approved No Pay Leave days in the month, except intern sick leave.
 //   MC            — interns: "No Pay MC" (an MC request, or the No Pay Leave the API files for an intern's
 //                   MC, "Sick leave (MC) — …"); staff: "Paid MC" (their MC requests). `mcPaid` says which.
 //   Payback       — approved paybacks: off days worked in the month (added back on the payslip).
+//   Time Off      — dates with an approved time-off request in the month (`timeOffHours` = their hours).
+//   Clock In/Out  — dates with a clock-in in the month. `mustClockIn` says whether the person must clock in.
 //
 // Interns: No Pay Leave + No Pay MC = the payslip's unpaid days; staff: No Pay Leave = the payslip's
 // unpaid days (`loadUnpaidDays`). Payback = its
@@ -17,10 +19,11 @@ import { prisma } from "@/lib/prisma";
 import { isInternEmployee } from "@/lib/leave-policy";
 import { holidayKeys } from "@/lib/npl-payback-store";
 import { loadPaybackDays } from "@/lib/payroll-month-end";
+import { mustClockIn } from "@/lib/attendance-policy";
 
-export { AL_CODE, INTERN_MC_REASON_PREFIX, monthKey, payMonthLeaveFigures } from "@/lib/leave-month-figures";
+export { AL_CODE, INTERN_MC_REASON_PREFIX, monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
 export type { PayMonthRequest } from "@/lib/leave-month-figures";
-import { monthKey, payMonthLeaveFigures } from "@/lib/leave-month-figures";
+import { monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
 
 export interface PayMonthSummary {
   /** "YYYY-MM" */
@@ -35,6 +38,13 @@ export interface PayMonthSummary {
   /** Card label for `mcDays`: "No Pay MC" or "Paid MC". */
   mcLabel: string;
   paybackDays: number;
+  /** Dates with an approved time-off request in the month, and their hours. */
+  timeOffDays: number;
+  timeOffHours: number;
+  /** Dates with a clock-in in the month. */
+  clockDays: number;
+  /** Interns and accountants without an approver role (`attendance-policy.ts`). */
+  mustClockIn: boolean;
 }
 
 /** "2026-09" → { year: 2026, month: 9 }; null when not a valid month. */
@@ -57,13 +67,16 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
   // Leave dates are stored as UTC calendar dates.
   const from = new Date(Date.UTC(year, month - 1, 1));
   const to = new Date(Date.UTC(year, month, 0, 23, 59, 59));
-  const [requests, holidays, paybackDays] = await Promise.all([
+  const day = { gte: from, lte: new Date(Date.UTC(year, month, 0)) };
+  const [requests, holidays, paybackDays, timeOff, punches] = await Promise.all([
     prisma.leaveRequest.findMany({
       where: { employeeId, status: "APPROVED", startDate: { lte: to }, endDate: { gte: from } },
       select: { startDate: true, endDate: true, days: true, reason: true, leaveType: { select: { code: true } } },
     }),
     holidayKeys([year - 1, year, year + 1]),
     loadPaybackDays(employeeId, month, year),
+    prisma.timeOffRequest.findMany({ where: { employeeId, status: "APPROVED", date: day }, select: { date: true, hours: true } }),
+    prisma.attendancePunch.findMany({ where: { employeeId, date: day }, select: { date: true, clockIn: true } }),
   ]);
   const figures = payMonthLeaveFigures(
     requests.map((r) => ({ code: r.leaveType.code, reason: r.reason, startDate: r.startDate, endDate: r.endDate, days: Number(r.days) })),
@@ -76,5 +89,7 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
     month: monthKey(year, month), intern, ...figures,
     mcPaid: !intern, mcLabel: intern ? "No Pay MC" : "Paid MC",
     paybackDays,
+    ...payMonthDayCounts(timeOff.map((t) => ({ date: t.date, hours: Number(t.hours) })), punches, month, year),
+    mustClockIn: mustClockIn(employee.user?.roles),
   };
 }
