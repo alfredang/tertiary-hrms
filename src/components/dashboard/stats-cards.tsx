@@ -2,7 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card";
 import Link from "next/link";
-import { Clock, Stethoscope, Receipt, CalendarCheck, CalendarDays, CalendarOff, Briefcase } from "lucide-react";
+import { Clock, Stethoscope, Receipt, CalendarDays, CalendarOff, Briefcase, Undo2, Hourglass } from "lucide-react";
 
 interface AdminStats {
   pendingLeaves: number;
@@ -19,26 +19,30 @@ interface OtStats {
 
 interface StaffStats {
   /**
-   * The four leave figures of the decision email, in its order: annual leave balance (prorated),
-   * MC balance (prorated), No Pay Leave balance (flat 14), paid leave taken. Built by
-   * buildLeaveSummary(); shown as given.
+   * The person's leave tiles, in order of importance for pay (Alfred, 26 Nov 2026): annual leave
+   * balance, No Pay Leave balance, MC balance, Payback, Time Off (interns). An intern's allowance is
+   * (20 − No Pay Leave − MC + Payback) × allowance ÷ 20. Built by buildLeaveSummary(), the same
+   * figures as the decision email; shown as given.
    */
   leave: { label: string; value: string; hint?: string }[];
   isIntern: boolean;
+  /** Off In Lieu (public holidays worked): an extra tile, only when there is any. */
   otStats: OtStats | null;
 }
 
 /**
- * Icon and colour for each leave tile, by its position in the summary. Solid 600 fill with a white
- * icon: 600 is the same colour in the light and dark themes, so the icon stays clear in both
- * (a 100 tint turns dark in the light theme and the 600 icon disappears into it).
+ * Icon and colour for each leave tile, by its label. Solid 600 fill with a white icon: 600 is the
+ * same colour in the light and dark themes, so the icon stays clear in both.
  */
-const LEAVE_TILE_STYLE = [
-  { icon: CalendarDays, iconBg: "bg-blue-600", iconColor: "text-on-color", href: "/leave/annual" },
-  { icon: Stethoscope, iconBg: "bg-red-600", iconColor: "text-on-color", href: "/leave/medical" },
-  { icon: CalendarOff, iconBg: "bg-amber-600", iconColor: "text-on-color", href: "/leave" },
-  { icon: CalendarCheck, iconBg: "bg-emerald-600", iconColor: "text-on-color", href: "/leave" },
-];
+function leaveTileStyle(label: string) {
+  const l = label.toLowerCase();
+  if (l.startsWith("annual")) return { icon: CalendarDays, iconBg: "bg-blue-600", iconColor: "text-on-color", href: "/leave/annual" };
+  if (l.startsWith("no pay")) return { icon: CalendarOff, iconBg: "bg-slate-600", iconColor: "text-on-color", href: "/leave" };
+  if (l.startsWith("mc")) return { icon: Stethoscope, iconBg: "bg-pink-600", iconColor: "text-on-color", href: "/leave/medical" };
+  if (l.startsWith("payback")) return { icon: Undo2, iconBg: "bg-emerald-600", iconColor: "text-on-color", href: "/leave/payback" };
+  if (l.startsWith("time off")) return { icon: Hourglass, iconBg: "bg-violet-600", iconColor: "text-on-color", href: "/time-off" };
+  return { icon: CalendarDays, iconBg: "bg-gray-600", iconColor: "text-on-color", href: "/leave" };
+}
 
 interface StatsCardsProps {
   adminStats: AdminStats | null;
@@ -65,13 +69,14 @@ export function StatsCards({ adminStats, staffStats }: StatsCardsProps) {
       { title: "Pending Claims", value: String(adminStats.pendingClaims), icon: Receipt, iconBg: "bg-purple-600", iconColor: "text-on-color" },
     );
   } else if (staffStats) {
-    staffStats.leave.forEach((stat, i) => {
-      cards.push({ title: stat.label, value: stat.value, sub: stat.hint, ...LEAVE_TILE_STYLE[i % LEAVE_TILE_STYLE.length] });
+    staffStats.leave.forEach((stat) => {
+      cards.push({ title: stat.label, value: stat.value, sub: stat.hint, ...leaveTileStyle(stat.label) });
     });
     if (staffStats.otStats) {
       cards.push({
         title: "Off In Lieu",
-        value: String(staffStats.otStats.remaining),
+        value: `${staffStats.otStats.remaining} ${staffStats.otStats.remaining === 1 ? "day" : "days"}`,
+        sub: "Public holidays worked",
         href: "/leave/annual",
         icon: Briefcase,
         iconBg: staffStats.otStats.remaining < 0 ? "bg-red-600" : "bg-emerald-600",

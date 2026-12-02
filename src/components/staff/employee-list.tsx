@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,11 @@ interface EmployeeListProps {
   isAdmin?: boolean;
   /** Which page this is: Staff Management or Intern Management. Sets the labels and the Create button. */
   kind?: "staff" | "intern";
-  /** Latest payslip figures per employee id (admin view only). Interns show "No CPF". */
-  pay?: Record<string, PaySummary>;
+  /**
+   * Every payslip's figures per employee id, newest first (admin view only). The pay columns show
+   * the latest one, or the month picked in the Pay Month filter. Interns show "No CPF".
+   */
+  pay?: Record<string, PaySummary[]>;
 }
 
 const statusColors: Record<EmployeeStatus, string> = {
@@ -88,12 +91,34 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<string>("ACTIVE");
+  /** "latest" = each person's latest payslip; else a "YYYY-MM" pay month (only those paid that month). */
+  const [monthFilter, setMonthFilter] = useState<string>("latest");
   const [page, setPage] = useState(1);
 
   // Reset to first page whenever filters/search change
   useEffect(() => {
     setPage(1);
-  }, [search, departmentFilter, statusFilter]);
+  }, [search, departmentFilter, statusFilter, monthFilter]);
+
+  // Pay months on file across this list, newest first.
+  const payMonths = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const list of Object.values(pay ?? {})) for (const p of list) seen.set(p.monthKey, p.month);
+    return Array.from(seen.entries()).sort((a, b) => b[0].localeCompare(a[0])).map(([key, label]) => ({ key, label }));
+  }, [pay]);
+
+  // A past month's pay often includes people who have left since: picking a month shows present
+  // and past people (the Status filter can narrow it again); back on "Latest payslip", Active.
+  const pickMonth = (value: string) => {
+    setMonthFilter(value);
+    setStatusFilter(value === "latest" ? "ACTIVE" : "all");
+  };
+
+  const summaryFor = (employeeId: string): PaySummary | undefined => {
+    const list = pay?.[employeeId];
+    if (!list) return undefined;
+    return monthFilter === "latest" ? list[0] : list.find((p) => p.monthKey === monthFilter);
+  };
 
   const filteredEmployees = employees.filter((employee) => {
     const matchesSearch =
@@ -112,7 +137,10 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
       statusFilter === "all" ||
       (statusFilter === "ACTIVE" ? isCurrent : statusFilter === "PAST" ? !isCurrent : employee.status === statusFilter);
 
-    return matchesSearch && matchesDepartment && matchesStatus;
+    // A picked pay month lists the people with a payslip for that month.
+    const matchesMonth = !pay || monthFilter === "latest" || summaryFor(employee.id) !== undefined;
+
+    return matchesSearch && matchesDepartment && matchesStatus && matchesMonth;
   }).sort((a, b) => a.employeeId.localeCompare(b.employeeId, undefined, { numeric: true }));
 
   const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / PAGE_SIZE));
@@ -163,6 +191,21 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                   <SelectItem value="INACTIVE">Inactive</SelectItem>
                 </SelectContent>
               </Select>
+              {pay && payMonths.length > 0 && (
+                <Select value={monthFilter} onValueChange={pickMonth}>
+                  <SelectTrigger className="w-full sm:w-[170px]" aria-label="Pay month">
+                    <SelectValue placeholder="Latest payslip" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="latest">Latest payslip</SelectItem>
+                    {payMonths.map((m) => (
+                      <SelectItem key={m.key} value={m.key}>
+                        {m.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           </div>
 
@@ -186,7 +229,7 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Status</th>
                 {pay && (
                   <>
-                    <th className="px-3 py-2 font-medium whitespace-nowrap" title="Month of the latest payslip">Pay Month</th>
+                    <th className="px-3 py-2 font-medium whitespace-nowrap" title={monthFilter === "latest" ? "Month of the latest payslip" : "Pay month picked in the filter"}>Pay Month</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap text-right">{kind === "intern" ? "Allowance" : "Gross Pay"}</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap text-right">CPF (Employee)</th>
                     <th className="px-3 py-2 font-medium whitespace-nowrap text-right">CPF (Employer)</th>
@@ -220,7 +263,7 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                       {statusLabels[employee.status]}
                     </Badge>
                   </td>
-                  {pay && <PayCells summary={pay[employee.id]} intern={kind === "intern"} />}
+                  {pay && <PayCells summary={summaryFor(employee.id)} intern={kind === "intern"} />}
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="flex gap-1">
                       {[...(employee.user.roles ?? [])].sort((a, b) => rolePriority[a] - rolePriority[b]).map((r) => (
@@ -301,7 +344,7 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
   );
 }
 
-/** Gross (interns: Allowance), CPF (employee / employer) and take-home from the latest payslip. Interns have no CPF. */
+/** Gross (interns: Allowance), CPF (employee / employer) and take-home from the payslip shown. Interns have no CPF. */
 function PayCells({ summary, intern }: { summary?: PaySummary; intern: boolean }) {
   if (!summary) {
     return (

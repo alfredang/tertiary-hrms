@@ -1,6 +1,6 @@
 // Database side of No Pay Leave payback (rules: src/lib/npl-payback.ts).
 import { prisma } from "@/lib/prisma";
-import { NPL_CODE } from "@/lib/leave-policy";
+import { MEDICAL_LEAVE_CODES, NPL_CODE } from "@/lib/leave-policy";
 import { dateOnly, nplDaysOfRequest, paybackNoticeMessage, PAYBACK_NOTICE_TITLE, ymd, type NplDay } from "@/lib/npl-payback";
 import { linkWithRequest, MAX_AGE_DAYS, missingRequestNotices } from "@/lib/notification-relevance";
 import { DEMO_EMPLOYEE_CODES } from "@/lib/demo-accounts";
@@ -25,6 +25,8 @@ export interface PaybackEntry {
 
 export interface NplDayRow extends NplDay {
   leaveRequestId: string;
+  /** No Pay Leave, or an MC filed as MC (interns' older MCs; newer ones are filed as No Pay Leave). */
+  kind: "NPL" | "MC";
   reason: string | null;
   /** Approved and pending paybacks against this day. */
   paybacks: PaybackEntry[];
@@ -37,15 +39,16 @@ export interface NplDayRow extends NplDay {
 }
 
 /**
- * Every approved No Pay Leave day of the employee in `year`, newest first, with the paybacks made
- * against it. Drives the staff page, the request form and the API validation.
+ * Every approved No Pay Leave and MC day of the employee in `year`, newest first, with the paybacks
+ * made against it: an intern pays back No Pay Leave or MC (Alfred, 27 Nov 2026). Drives the
+ * payback page, the request form and the API validation.
  */
 export async function getNplDays(employeeId: string, year: number = new Date().getFullYear()): Promise<NplDayRow[]> {
   const [requests, holidays, pendingAl] = await Promise.all([
     prisma.leaveRequest.findMany({
-      where: { employeeId, status: "APPROVED", leaveType: { code: NPL_CODE }, startDate: yearRange(year) },
+      where: { employeeId, status: "APPROVED", leaveType: { code: { in: [NPL_CODE, ...MEDICAL_LEAVE_CODES] } }, startDate: yearRange(year) },
       select: {
-        id: true, startDate: true, endDate: true, days: true, reason: true,
+        id: true, startDate: true, endDate: true, days: true, reason: true, leaveType: { select: { code: true } },
         paybacks: {
           where: { status: { in: ["PENDING", "APPROVED"] } },
           select: { id: true, nplDate: true, workDate: true, days: true, status: true },
@@ -71,14 +74,32 @@ export async function getNplDays(employeeId: string, year: number = new Date().g
         .map((p) => ({ id: p.id, workDate: ymd(p.workDate), days: Number(p.days), status: p.status as "PENDING" | "APPROVED" }));
       const paidBack = paybacks.filter((p) => p.status === "APPROVED").reduce((s, p) => s + p.days, 0);
       const pending = paybacks.filter((p) => p.status === "PENDING").reduce((s, p) => s + p.days, 0);
-      const alPending = alPendingOn(day.date);
+      const kind: "NPL" | "MC" = r.leaveType.code === NPL_CODE ? "NPL" : "MC";
+      // Annual leave can stand in only for a No Pay Leave day (src/lib/npl-to-al.ts), never an MC day.
+      const alPending = kind === "NPL" && alPendingOn(day.date);
       rows.push({
-        ...day, leaveRequestId: r.id, reason: r.reason, paybacks, paidBack, pending, alPending,
+        ...day, leaveRequestId: r.id, kind, reason: r.reason, paybacks, paidBack, pending, alPending,
         outstanding: alPending ? 0 : Math.max(0, day.days - paidBack - pending),
       });
     }
   }
-  return rows;
+  return rows.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Payback days (approved and pending) worked in `year`, against No Pay Leave or MC. Never throws. */
+export async function getPaybackTotals(employeeId: string, year: number): Promise<{ approved: number; pending: number }> {
+  try {
+    const rows = await prisma.nplPayback.groupBy({
+      by: ["status"],
+      where: { employeeId, workDate: yearRange(year), status: { in: ["APPROVED", "PENDING"] } },
+      _sum: { days: true },
+    });
+    const of = (st: string) => Number(rows.find((r) => r.status === st)?._sum.days ?? 0);
+    return { approved: of("APPROVED"), pending: of("PENDING") };
+  } catch (err) {
+    console.error("payback totals failed:", err);
+    return { approved: 0, pending: 0 };
+  }
 }
 
 /**

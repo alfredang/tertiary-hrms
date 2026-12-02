@@ -11,8 +11,10 @@
  *       joined 1 Sep, today 9 Nov → Sep + Oct served → 2 months.
  *       joined 20 Sep, today 9 Nov → 20 Sep–19 Oct served → 1 month.
  *       joined last year, today 9 Nov → Jan…Oct → 10 months.
- *  2. AL is 7 days/year for staff, 5 for interns (Alfred agreed 25 Nov 2026; was 3, with Femina
- *     Jasmin and Amanda Halim on 7), set on each person's LeaveBalance.entitlement. AL resets on 1 January;
+ *  2. AL is 7 days/year for staff, 5 for interns (Alfred agreed 25 Nov 2026; was 3), set on each
+ *     person's LeaveBalance.entitlement. Femina Jasmin and Amanda Halim instead have 7 days for their
+ *     whole internship (1 Apr 2026 – 31 Mar 2027), a contract pool earned at months served × 7 / 12
+ *     (Alfred, 26 Nov 2026; src/lib/annual-leave-policy.ts). AL resets on 1 January;
  *     unused AL carries forward one year only (src/lib/al-rollover.ts). HARD RULE (Alfred, 24 Nov 2026): annual leave can never
  *     go negative. Staff and interns may take only the prorated AL earned to date (plus
  *     carried-over days and Off In Lieu); there is no advance AL and no switch to allow it.

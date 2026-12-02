@@ -61,6 +61,12 @@ export function contractLeaveEarned(total: number, start: DateValue, end: DateVa
   return prorateByMonths(total, complete);
 }
 
+/** Completed months served in a contract period (internship) as of `asOf`: the "months served" of rate × months ÷ 12. */
+export function contractMonthsServed(start: DateValue, end: DateValue, asOf: Date = new Date()): number {
+  const today = leaveDate(asOf);
+  return contractAccrualPeriods(start, end).filter((p) => p.until <= today).length;
+}
+
 /** What a contract ledger will have earned by the contract end (every period complete). */
 export function contractLeaveFull(total: number, start: DateValue, end: DateValue): number {
   return prorateByMonths(total, contractAccrualPeriods(start, end).length);

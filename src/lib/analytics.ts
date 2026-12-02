@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { prisma } from "@/lib/prisma";
 import { isInternRoles } from "@/lib/leave-policy";
+import { isSignInBlocked } from "@/lib/account-status";
 import { leaveCategory, type LeaveCategory } from "@/lib/hr-insights";
 
 /**
@@ -66,6 +67,8 @@ export interface EmploymentSpan {
   startDate: Date | null;
   endDate: Date | null;
   intern: boolean;
+  /** Status says they have left (TERMINATED / RESIGNED / INACTIVE, `isSignInBlocked`). */
+  left?: boolean;
 }
 
 /**
@@ -82,6 +85,10 @@ export function headcountByMonth(months: AnalyticsMonth[], people: EmploymentSpa
     for (const p of people) {
       if (!p.startDate || p.startDate.getTime() > ref.getTime()) continue;
       if (p.endDate && p.endDate.getTime() < ref.getTime()) continue;
+      // Someone who has left is never counted today, even when their end date is missing or still
+      // in the future (an intern who left early keeps the planned end date; Alfred, 30 Nov 2026:
+      // the current month must match the Staff / Interns lists and the dashboard tiles).
+      if (p.left && ref === now) continue;
       if (p.intern) interns += 1;
       else staff += 1;
     }
@@ -159,7 +166,7 @@ export async function getAnalyticsData(now: Date = new Date(), opts: { finance: 
 
   const headcount = headcountByMonth(
     months,
-    employees.map((e) => ({ startDate: e.startDate, endDate: e.endDate, intern: isInternRoles(e.user?.roles) })),
+    employees.map((e) => ({ startDate: e.startDate, endDate: e.endDate, intern: isInternRoles(e.user?.roles), left: isSignInBlocked(e.status) })),
     now,
   );
 

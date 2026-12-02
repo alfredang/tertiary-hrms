@@ -6,7 +6,7 @@ import { getViewMode } from "@/lib/view-mode";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { hasAdminAccess } from "@/lib/utils";
 import { isInternRoles } from "@/lib/leave-policy";
-import { latestPaySummaries } from "@/lib/pay-summary";
+import { paySummaryHistory } from "@/lib/pay-summary";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export default async function InternsPage() {
   ]);
   const interns = everyone.filter((e) => isInternRoles(e.user?.roles));
   const active = interns.filter((e) => e.status === "ACTIVE" || e.status === "ON_LEAVE").length;
-  const pay = await latestPaySummaries(interns.map((e) => e.id));
+  const pay = await paySummaryHistory(interns.map((e) => e.id));
 
   return (
     <div className="space-y-6">

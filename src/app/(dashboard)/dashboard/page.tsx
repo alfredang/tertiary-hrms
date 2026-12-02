@@ -80,7 +80,8 @@ async function getAdminStats() {
 /**
  * A staff member's or intern's own leave tiles. They come from loadLeaveSummary(), the same
  * summary the decision email and the approval page show, so the dashboard can never disagree
- * with the email. Off In Lieu is an extra tile, shown only when there is any.
+ * with the email: Annual Leave, No Pay Leave, MC, Payback, Time Off (interns), in that order
+ * (Alfred, 26 Nov 2026). Off In Lieu (public holidays worked) is an extra tile, shown only when there is any.
  */
 async function getStaffStats(employeeId: string) {
   const currentYear = new Date().getFullYear();
@@ -96,7 +97,7 @@ async function getStaffStats(employeeId: string) {
   const otAutoDeducted = otBalance ? Math.max(0, Number(otBalance.autoDeducted)) : 0;
   const otPending = otBalance ? Math.max(0, Number(otBalance.pending)) : 0;
   const otRemaining = otEarned - otUsed - otAutoDeducted - otPending;
-  const otStats = otEarned > 0 || otRemaining < 0
+  const otStats = otRemaining !== 0 || otPending > 0
     ? { earned: otEarned, used: otUsed, autoDeducted: otAutoDeducted, remaining: otRemaining }
     : null;
 

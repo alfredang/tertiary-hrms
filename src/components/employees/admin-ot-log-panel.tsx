@@ -43,9 +43,9 @@ export function AdminOtLogPanel({ employeeId }: Props) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const [date, setDate] = useState("");
-  const [type, setType] = useState("WEEKEND");
   const [note, setNote] = useState("");
   const [daysEarned, setDaysEarned] = useState("1");
+  const [formError, setFormError] = useState<string | null>(null);
 
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -63,7 +63,7 @@ export function AdminOtLogPanel({ employeeId }: Props) {
   useEffect(() => { fetchLogs(); }, [fetchLogs]);
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Remove this OT entry? The Off In Lieu balance will be recalculated.")) return;
+    if (!confirm("Remove this entry? The Off In Lieu balance will be recalculated.")) return;
     setDeletingId(id);
     try {
       await fetch(`/api/ot-log?id=${id}`, { method: "DELETE" });
@@ -81,12 +81,15 @@ export function AdminOtLogPanel({ employeeId }: Props) {
       const res = await fetch("/api/ot-log", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ employeeId, date, type, note: note || null, daysEarned: Number(daysEarned) }),
+        body: JSON.stringify({ employeeId, date, note: note || null, daysEarned: Number(daysEarned) }),
       });
       if (res.ok) {
         setShowForm(false);
-        setDate(""); setNote(""); setDaysEarned("1"); setType("WEEKEND");
+        setFormError(null);
+        setDate(""); setNote(""); setDaysEarned("1");
         await fetchLogs();
+      } else {
+        setFormError((await res.json().catch(() => null))?.error ?? "Could not save the entry.");
       }
     } finally {
       setSaving(false);
@@ -96,8 +99,9 @@ export function AdminOtLogPanel({ employeeId }: Props) {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-400">
-          Record days worked on weekends or public holidays to credit Off In Lieu leave.
+        <p className="allow-wrap text-sm text-gray-400">
+          Record a public holiday that fell on this person&apos;s working day and that they worked: it earns Off In Lieu.
+          A weekend or other off day worked is a Payback instead (interns, to make up No Pay Leave or MC).
         </p>
         <Button
           size="sm"
@@ -124,23 +128,11 @@ export function AdminOtLogPanel({ employeeId }: Props) {
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 mb-1 block">Type *</label>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value)}
-                className="w-full bg-gray-950 border border-gray-700 rounded-md px-3 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-primary"
-              >
-                <option value="WEEKEND">Weekend</option>
-                <option value="PUBLIC_HOLIDAY">Public Holiday</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div>
               <label className="text-xs text-gray-400 mb-1 block">Days Earned *</label>
               <input
                 type="number"
                 min="0.5"
-                max="3"
+                max="1"
                 step="0.5"
                 value={daysEarned}
                 onChange={(e) => setDaysEarned(e.target.value)}
@@ -154,13 +146,14 @@ export function AdminOtLogPanel({ employeeId }: Props) {
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="e.g. Project deadline, Labour Day"
+                placeholder="Defaults to the holiday's name"
                 className="w-full bg-gray-950 border border-gray-700 rounded-md px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-primary"
               />
             </div>
           </div>
+          {formError && <p className="allow-wrap text-sm text-red-400">{formError}</p>}
           <div className="flex gap-2 justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={() => setShowForm(false)}>Cancel</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { setShowForm(false); setFormError(null); }}>Cancel</Button>
             <Button type="submit" size="sm" disabled={saving}>
               {saving && <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />}
               Save Entry

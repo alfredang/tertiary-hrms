@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { hasAdminAccess } from "@/lib/utils";
+import { offInLieuProblem } from "@/lib/off-in-lieu";
+import { holidayKeys } from "@/lib/npl-payback-store";
 
 export const dynamic = "force-dynamic";
 
@@ -107,7 +109,12 @@ export async function POST(req: NextRequest) {
 
   if (action === "APPROVE") {
     const year = entry.date.getUTCFullYear();
-    const oilEarned = otForHours(Number(entry.hours));
+    // Off In Lieu only for a public holiday on the person's working day (Alfred, 27 Nov 2026).
+    // Any other off day worked is approved as hours only: an intern pays back No Pay Leave or MC with
+    // it on /leave/payback.
+    const dateKey = entry.date.toISOString().slice(0, 10);
+    const oilRule = offInLieuProblem(entry.employee.workdays, dateKey, await holidayKeys([year]));
+    const oilEarned = oilRule ? 0 : otForHours(Number(entry.hours));
 
     await prisma.timesheetEntry.update({
       where: { id: entryId },
@@ -171,8 +178,10 @@ export async function POST(req: NextRequest) {
       await prisma.notification.create({
         data: {
           userId: entry.employee.userId,
-          title: "Off In Lieu Approved",
-          message: `Your ${Number(entry.hours)}h on ${fmtKey(entry.date)} has been approved. ${oilEarned} Off In Lieu day(s) credited.${comment ? ` Note: ${comment}` : ""}`,
+          title: oilEarned > 0 ? "Off In Lieu Approved" : "Hours Approved",
+          message: oilEarned > 0
+            ? `Your ${Number(entry.hours)}h on ${fmtKey(entry.date)} has been approved. ${oilEarned} Off In Lieu day(s) credited.${comment ? ` Note: ${comment}` : ""}`
+            : `Your ${Number(entry.hours)}h on ${fmtKey(entry.date)} has been approved. ${oilRule}${comment ? ` Note: ${comment}` : ""}`,
           type: "LEAVE_APPROVED",
           link: "/timesheet",
         },
