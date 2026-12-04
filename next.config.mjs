@@ -69,6 +69,17 @@ const nextConfig = {
         ],
       },
       {
+        // Search Console listed manifest.json as "Crawled - currently not indexed"
+        // on the tertiaryinfotech.com domain property. noindex moves non-page
+        // files out of that report; browsers and the PWA install are unaffected.
+        source: '/:file(manifest.json|favicon.ico)',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      {
+        source: '/_next/static/:path*',
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
+      {
         // no-store only on HTML pages and API — not on static assets (app icons, logo and
         // the manifest revalidate with an ETag instead of being re-downloaded every load)
         source: '/((?!_next/static|_next/image|favicon.ico|icons/|branding/|manifest.json).*)',
