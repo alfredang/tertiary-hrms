@@ -12,6 +12,8 @@ interface Punch {
   hours: number | null;
   pausedAt?: string | null;
   breakSeconds?: number;
+  /** Reason given on that day's missing-punch correction(s). */
+  note?: string | null;
 }
 
 interface HistoryData {
@@ -136,7 +138,10 @@ export function AttendanceHistory({
                 const inProgress = open && p.date === todayDate();
                 return (
                   <tr key={p.id}>
-                    <td className="px-4 py-3 font-medium text-white">{formatDay(p.date)}</td>
+                    <td className="px-4 py-3 font-medium text-white">
+                      {formatDay(p.date)}
+                      {p.note && <p className="mt-0.5 max-w-[14rem] whitespace-normal break-words text-xs font-normal text-gray-400">{p.note}</p>}
+                    </td>
                     <td className="px-4 py-3 text-gray-300">{formatTime(p.clockIn)}</td>
                     <td className="px-4 py-3 text-gray-300">
                       {p.clockOut ? (

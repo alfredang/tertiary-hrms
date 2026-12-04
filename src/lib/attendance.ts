@@ -172,7 +172,8 @@ export function totalHoursOf(punches: PunchTimes[]): number {
 export interface AttendanceHistoryDto {
   month: string;
   employee: { id: string; name: string; employeeCode: string };
-  days: PunchDto[];
+  /** `note`: the reasons of that day's approved missing-punch corrections, if any. */
+  days: Array<PunchDto & { note: string | null }>;
   totalHours: number;
   daysWorked: number;
 }
@@ -189,15 +190,33 @@ export async function getAttendanceHistory(
   });
   if (!employee) return null;
 
-  const punches = await prisma.attendancePunch.findMany({
-    where: { employeeId, date: { gte: range.from, lt: range.to } },
-    orderBy: { date: "desc" },
-  });
+  const [punches, corrections] = await Promise.all([
+    prisma.attendancePunch.findMany({
+      where: { employeeId, date: { gte: range.from, lt: range.to } },
+      orderBy: { date: "desc" },
+    }),
+    prisma.attendanceCorrection.findMany({
+      where: { employeeId, status: "APPROVED", date: { gte: range.from, lt: range.to } },
+      orderBy: { createdAt: "asc" },
+      select: { date: true, reason: true },
+    }),
+  ]);
+  const notes = new Map<string, string[]>();
+  for (const c of corrections) {
+    const key = c.date.toISOString().slice(0, 10);
+    const reason = c.reason.trim();
+    const list = notes.get(key) ?? [];
+    if (reason && !list.includes(reason)) list.push(reason);
+    notes.set(key, list);
+  }
 
   return {
     month: range.month,
     employee: { id: employee.id, name: employee.name, employeeCode: employee.employeeId },
-    days: punches.map(toPunchDto),
+    days: punches.map((p) => {
+      const dto = toPunchDto(p);
+      return { ...dto, note: notes.get(dto.date)?.join(" · ") || null };
+    }),
     totalHours: totalHoursOf(punches),
     daysWorked: punches.filter((p) => p.clockIn).length,
   };
