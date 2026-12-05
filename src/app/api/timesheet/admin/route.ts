@@ -143,7 +143,8 @@ export async function POST(req: NextRequest) {
             employeeId: entry.employeeId,
             date: entry.date,
             type,
-            note: phName,
+            // A public holiday keeps its name; other off days read like the older entries ("Saturday — OT work").
+            note: phName ?? `${entry.date.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" })} — OT work`,
             daysEarned: oilEarned,
             recordedBy: session?.user?.name ?? "Admin",
           },
