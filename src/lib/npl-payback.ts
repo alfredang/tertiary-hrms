@@ -1,6 +1,6 @@
 // Payback (Alfred, 20 Nov 2026; interns only and MC too, 27 Nov 2026): an intern who took No Pay
-// Leave or MC can work one of their off days instead. (Off In Lieu is different: staff and interns
-// who work a public holiday falling on their working day; src/lib/off-in-lieu.ts.) Once an admin approves it, that day no longer counts as No
+// Leave or MC can work one of their off days instead. (Every off day worked earns Off In Lieu by
+// default, src/lib/off-in-lieu.ts; choosing it for a payback instead releases that credit on approval.) Once an admin approves it, that day no longer counts as No
 // Pay Leave taken, so the yearly balance goes back up (13 of 14 left → 14 of 14 left).
 //
 // Pure rules only (no database), shared by the API, the pages and the tests. Dates are the
@@ -113,7 +113,7 @@ export interface PaybackCheck {
   holidays: ReadonlySet<string>;
   /** Days already paid back (approved or pending) by working on that same date. */
   workDateClaimed: number;
-  /** That date already earned Off In Lieu, so it cannot be counted twice. */
+  /** That date's Off In Lieu has already been taken as time off, so it cannot also pay back No Pay Leave. */
   offInLieuOnWorkDate: boolean;
 }
 
@@ -131,7 +131,7 @@ export function paybackProblem(c: PaybackCheck): string | null {
   if (!isOffDayFor(c.workdays, c.workDate, c.holidays)) {
     return `${prettyDay(c.workDate)} is one of your normal working days. A payback day must be one of your off days or a public holiday.`;
   }
-  if (c.offInLieuOnWorkDate) return `${prettyDay(c.workDate)} has already been counted for Off In Lieu, so it cannot also pay back No Pay Leave.`;
+  if (c.offInLieuOnWorkDate) return `${prettyDay(c.workDate)} earned Off In Lieu that you have already taken as time off, so it cannot also pay back No Pay Leave.`;
   if (c.workDateClaimed + c.days > 1) return `You have already used ${prettyDay(c.workDate)} to pay back No Pay Leave.`;
   return null;
 }

@@ -52,7 +52,7 @@ describe("paybackProblem", () => {
   });
   it("rejects an off day already used, or already counted for Off In Lieu", () => {
     expect(paybackProblem({ ...ok, workDateClaimed: 1 })).toMatch(/already used/);
-    expect(paybackProblem({ ...ok, offInLieuOnWorkDate: true })).toMatch(/Off In Lieu/);
+    expect(paybackProblem({ ...ok, offInLieuOnWorkDate: true })).toMatch(/already taken as time off/);
   });
   it("rejects an off day in another year", () => {
     expect(paybackProblem({ ...ok, workDate: "2027-01-02" })).toMatch(/same year/);

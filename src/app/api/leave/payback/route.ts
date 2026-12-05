@@ -70,7 +70,7 @@ export async function POST(req: Request) {
     // Payback is for interns only (Alfred, 27 Nov 2026); staff who work a public holiday on a
     // working day get Off In Lieu instead.
     if (!employee || !isInternEmployee({ employmentType: employee.employmentType, roles: employee.user?.roles })) {
-      return NextResponse.json({ error: "Payback is for interns only. Staff who work a public holiday on a working day get Off In Lieu." }, { status: 403 });
+      return NextResponse.json({ error: "Payback is for interns only. Staff who work an off day get Off In Lieu." }, { status: 403 });
     }
     const nplDay = nplDays.find((d) => d.date === nplDate);
     if (nplDay?.alPending) {

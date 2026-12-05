@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { hasAdminAccess } from "@/lib/utils";
-import { offInLieuProblem } from "@/lib/off-in-lieu";
+import { offDayType, offInLieuProblem } from "@/lib/off-in-lieu";
 import { holidayKeys } from "@/lib/npl-payback-store";
 
 export async function GET(req: Request) {
@@ -89,8 +89,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "employeeId and date are required" }, { status: 400 });
   }
 
-  // Off In Lieu only for a public holiday on the person's working day, worked (Alfred, 27 Nov 2026).
-  // Weekends and other off days are Paybacks (interns, /leave/payback), never Off In Lieu.
+  // Off In Lieu for any off day worked: weekend, weekly off day or public holiday (5 Dec 2026).
   const currentYear = Number(date.slice(0, 4));
   const [employee, holidays] = await Promise.all([
     prisma.employee.findUnique({ where: { id: employeeId }, select: { workdays: true } }),
@@ -99,7 +98,7 @@ export async function POST(req: Request) {
   if (!employee) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
   const problem = offInLieuProblem(employee.workdays, date, holidays);
   if (problem) return NextResponse.json({ error: problem }, { status: 400 });
-  const type = "PUBLIC_HOLIDAY";
+  const type = offDayType(date, holidays);
   const days = Math.min(1, Math.max(0.5, Number(daysEarned ?? 1)));
   const holidayName = (await prisma.publicHoliday.findFirst({ where: { date: new Date(date), countryCode: "SG" }, select: { name: true } }))?.name;
 

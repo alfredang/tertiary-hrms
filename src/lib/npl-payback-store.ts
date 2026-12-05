@@ -145,19 +145,46 @@ export async function getPaidBackDaysByEmployee(year: number): Promise<Map<strin
   }
 }
 
-/** Days already claimed (approved or pending) by working on `workDate`, and whether Off In Lieu was earned that day. */
+/**
+ * Days already claimed (approved or pending) by working on `workDate`, and whether that day's Off In
+ * Lieu has already been taken as time off. An off day worked earns Off In Lieu by default; the person
+ * may still use it for a payback instead (approval releases the credit, releaseOffInLieu), but only
+ * while their Off In Lieu balance still covers it: once spent it cannot also pay back No Pay Leave.
+ */
 export async function workDateUsage(employeeId: string, workDate: string): Promise<{ claimed: number; offInLieu: boolean }> {
   const date = dateOnly(workDate);
-  const [paybacks, otLog, timesheet] = await Promise.all([
+  const year = date.getUTCFullYear();
+  const [paybacks, otLog, balance] = await Promise.all([
     prisma.nplPayback.findMany({ where: { employeeId, workDate: date, status: { in: ["PENDING", "APPROVED"] } }, select: { days: true } }),
-    prisma.otWorkLog.findFirst({ where: { employeeId, date }, select: { id: true } }),
-    prisma.timesheetEntry.findFirst({ where: { employeeId, date, otCredited: { gt: 0 } }, select: { id: true } }),
+    prisma.otWorkLog.findFirst({ where: { employeeId, date }, select: { daysEarned: true } }),
+    prisma.leaveBalance.findFirst({
+      where: { employeeId, year, leaveType: { code: "AL_OT" } },
+      select: { earned: true, used: true, pending: true, autoDeducted: true },
+    }),
   ]);
-  return { claimed: paybacks.reduce((s, p) => s + Number(p.days), 0), offInLieu: !!otLog || !!timesheet };
+  const credited = otLog ? Number(otLog.daysEarned) : 0;
+  const available = balance
+    ? Number(balance.earned ?? 0) - Number(balance.used) - Number(balance.pending) - Number(balance.autoDeducted)
+    : 0;
+  return { claimed: paybacks.reduce((s, p) => s + Number(p.days), 0), offInLieu: credited > 0 && available < credited };
 }
 
-/** The client or a transaction of it: only the payback table is used. */
-type Db = { nplPayback: Pick<typeof prisma.nplPayback, "updateMany"> };
+/**
+ * The day's Off In Lieu credit goes away when it is used for a payback instead: delete that date's
+ * OtWorkLog, zero the timesheet credit and recount the year's earned Off In Lieu.
+ */
+export async function releaseOffInLieu(db: Db, employeeId: string, workDate: Date): Promise<void> {
+  const removed = await db.otWorkLog.deleteMany({ where: { employeeId, date: workDate } });
+  await db.timesheetEntry.updateMany({ where: { employeeId, date: workDate }, data: { otCredited: 0 } });
+  if (removed.count === 0) return;
+  const year = workDate.getUTCFullYear();
+  const logs = await db.otWorkLog.findMany({ where: { employeeId, date: yearRange(year) }, select: { daysEarned: true } });
+  const earned = logs.reduce((s, l) => s + Number(l.daysEarned), 0);
+  await db.leaveBalance.updateMany({ where: { employeeId, year, leaveType: { code: "AL_OT" } }, data: { earned } });
+}
+
+/** The client or a transaction of it. */
+type Db = Pick<typeof prisma, "nplPayback" | "otWorkLog" | "timesheetEntry" | "leaveBalance">;
 
 /**
  * Approve or reject a pending payback. Returns false when it was no longer pending (someone else
@@ -178,6 +205,11 @@ export async function decidePayback(
         ? { status: "APPROVED", approverId: opts.approverId ?? null, approvedAt: now, approvalComment: comment }
         : { status: "REJECTED", approverId: opts.approverId ?? null, rejectedAt: now, rejectionReason: comment },
   });
+  if (res.count > 0 && decision === "APPROVED") {
+    // The off day worked now pays back No Pay Leave, so it no longer counts as Off In Lieu.
+    const p = await db.nplPayback.findUnique({ where: { id }, select: { employeeId: true, workDate: true } });
+    if (p) await releaseOffInLieu(db, p.employeeId, p.workDate);
+  }
   return res.count > 0;
 }
 

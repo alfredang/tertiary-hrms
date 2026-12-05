@@ -137,8 +137,8 @@ export default async function PaybackPage() {
       <div className="space-y-4">
         {title}
         <p className="allow-wrap text-sm text-gray-400">
-          Payback is for interns making up No Pay Leave or MC. Staff who work a public holiday that falls on their
-          working day get Off In Lieu instead.
+          Payback is for interns making up No Pay Leave or MC. Staff who work an off day (a weekend or a public
+          holiday) get Off In Lieu instead.
         </p>
       </div>
     );

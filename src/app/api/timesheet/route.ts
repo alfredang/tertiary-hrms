@@ -153,8 +153,8 @@ export async function POST(req: Request) {
 
     const phName = holidays.find((h) => fmtKey(h.date) === dateKey)?.name ?? null;
     const type = holidayDates.has(dateKey) ? "PUBLIC_HOLIDAY" : "WEEKEND";
-    // Off In Lieu only for a public holiday on the person's working day (Alfred, 27 Nov 2026); other
-    // off days worked are hours only (an intern can use them to pay back No Pay Leave or MC).
+    // Off In Lieu for any off day worked (5 Dec 2026): 8h = 1 day, 4h = half a day, credited on
+    // admin approval. An intern may instead use the day to pay back No Pay Leave or MC.
     const otCredited = earnsOffInLieu(worker?.workdays, dateKey, holidayDates) ? otForHours(entry.hours) : 0;
 
     await prisma.timesheetEntry.upsert({

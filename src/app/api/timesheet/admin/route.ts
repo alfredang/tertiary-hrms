@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { hasAdminAccess } from "@/lib/utils";
-import { offInLieuProblem } from "@/lib/off-in-lieu";
+import { offDayType, offInLieuProblem } from "@/lib/off-in-lieu";
 import { holidayKeys } from "@/lib/npl-payback-store";
 
 export const dynamic = "force-dynamic";
@@ -109,16 +109,20 @@ export async function POST(req: NextRequest) {
 
   if (action === "APPROVE") {
     const year = entry.date.getUTCFullYear();
-    // Off In Lieu only for a public holiday on the person's working day (Alfred, 27 Nov 2026).
-    // Any other off day worked is approved as hours only: an intern pays back No Pay Leave or MC with
-    // it on /leave/payback.
+    // Off In Lieu for any off day worked (5 Dec 2026), unless the person already used that day to
+    // pay back No Pay Leave / MC (/leave/payback): one day never counts twice.
     const dateKey = entry.date.toISOString().slice(0, 10);
-    const oilRule = offInLieuProblem(entry.employee.workdays, dateKey, await holidayKeys([year]));
-    const oilEarned = oilRule ? 0 : otForHours(Number(entry.hours));
+    const holidays = await holidayKeys([year]);
+    const oilRule = offInLieuProblem(entry.employee.workdays, dateKey, holidays);
+    const usedForPayback = await prisma.nplPayback.findFirst({
+      where: { employeeId: entry.employeeId, workDate: entry.date, status: { in: ["PENDING", "APPROVED"] } },
+      select: { id: true },
+    });
+    const oilEarned = oilRule || usedForPayback ? 0 : otForHours(Number(entry.hours));
 
     await prisma.timesheetEntry.update({
       where: { id: entryId },
-      data: { status: "APPROVED", adminComment: comment ?? null },
+      data: { status: "APPROVED", adminComment: comment ?? null, otCredited: oilEarned },
     });
 
     // Credit Off In Lieu balance
@@ -130,7 +134,7 @@ export async function POST(req: NextRequest) {
         const phName = (await prisma.publicHoliday.findFirst({
           where: { date: entry.date, countryCode: "SG" },
         }))?.name ?? null;
-        const type = entry.date.getUTCDay() === 0 || entry.date.getUTCDay() === 6 ? "WEEKEND" : "PUBLIC_HOLIDAY";
+        const type = offDayType(dateKey, holidays);
 
         // Create OtWorkLog now (only on approval)
         await prisma.otWorkLog.deleteMany({ where: { employeeId: entry.employeeId, date: entry.date } });
