@@ -36,7 +36,7 @@ interface StaffStats {
  */
 function leaveTileStyle(label: string) {
   const l = label.toLowerCase();
-  if (l.startsWith("annual")) return { icon: CalendarDays, iconBg: "bg-blue-600", iconColor: "text-on-color", href: "/leave/annual" };
+  if (l.startsWith("annual") || l.startsWith("al ")) return { icon: CalendarDays, iconBg: "bg-blue-600", iconColor: "text-on-color", href: "/leave/annual" };
   if (l.startsWith("no pay")) return { icon: CalendarOff, iconBg: "bg-slate-600", iconColor: "text-on-color", href: "/leave" };
   if (l.startsWith("mc")) return { icon: Stethoscope, iconBg: "bg-pink-600", iconColor: "text-on-color", href: "/leave/medical" };
   if (l.startsWith("payback")) return { icon: Undo2, iconBg: "bg-emerald-600", iconColor: "text-on-color", href: "/leave/payback" };

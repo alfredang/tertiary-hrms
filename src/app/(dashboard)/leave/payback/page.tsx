@@ -125,8 +125,8 @@ export default async function PaybackPage() {
     getLeaveProfile(employeeId),
     prisma.leaveType.findUnique({ where: { code: "AL" }, select: { id: true } }),
   ]);
-  // The label is "Annual leave balance (prorated)"; match its start so a wording change can't blank the tile.
-  const alStat = summary?.stats.find((s) => s.label.toLowerCase().startsWith("annual leave balance"));
+  // The label is "AL balance (prorated)"; match its start so a wording change can't blank the tile.
+  const alStat = summary?.stats.find((s) => /^(al|annual leave) balance/.test(s.label.toLowerCase()));
   const alBalance = alStat?.value ?? "-";
   const alLeft = alStat ? parseFloat(alStat.value) || 0 : 0;
   const canPayBack = nplDays.some((d) => d.outstanding > 0);

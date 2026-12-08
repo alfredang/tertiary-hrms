@@ -102,7 +102,7 @@ export function buildLeaveSummary(args: {
     // Off In Lieu (a public holiday worked) is separate and shown on the dashboard when there is any.
     stats: [
       {
-        label: "Annual leave balance (prorated)",
+        label: "AL balance (prorated)",
         value: alBalance == null ? "-" : days(alBalance),
         hint: alBalance == null ? undefined
           : `${r2(al.earned)} of ${r2(al.yearly)} earned${al.carried ? ` + ${r2(al.carried)} carried` : ""} · ${r2(al.taken)} taken${al.pending ? ` · ${r2(al.pending)} pending` : ""}`,

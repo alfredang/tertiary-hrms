@@ -32,7 +32,7 @@ describe("buildLeaveSummary", () => {
       asOf: new Date("2026-11-12T00:00:00Z"),
     });
     // 12 Nov: 10 complete months → AL 14 × 10/12 = 11.67 → 11 earned, 5 taken → 6; MC the same → 11 − 2 = 9.
-    expect(s.stats.map((x) => x.label)).toEqual(["Annual leave balance (prorated)", "No Pay Leave balance", "MC balance (prorated)"]);
+    expect(s.stats.map((x) => x.label)).toEqual(["AL balance (prorated)", "No Pay Leave balance", "MC balance (prorated)"]);
     expect(s.stats[0]).toMatchObject({ value: "6 days", hint: "11 of 14 earned · 5 taken" });
     expect(s.stats[1]).toMatchObject({ value: "13.5 days", hint: "17.5/yr, not prorated · 3 taken" });
     expect(s.stats[2]).toMatchObject({ value: "9 days", hint: "11 of 14/yr earned · 2 taken" });
@@ -52,7 +52,7 @@ describe("buildLeaveSummary", () => {
       asOf: new Date("2026-11-12T00:00:00Z"),
     });
     expect(s.stats.map((x) => x.label)).toEqual([
-      "Annual leave balance (prorated)", "No Pay Leave balance", "MC balance (prorated)", "Payback", "Time off",
+      "AL balance (prorated)", "No Pay Leave balance", "MC balance (prorated)", "Payback", "Time off",
     ]);
     expect(s.stats[0]).toMatchObject({ value: "2 days" }); // 3 × 10/12 = 2.5 → 2
     expect(s.stats[1]).toMatchObject({ value: "14 days", hint: "14/yr, not prorated · 0 taken" });

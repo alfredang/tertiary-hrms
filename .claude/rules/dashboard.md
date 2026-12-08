@@ -11,7 +11,7 @@ Follow the user-level skill `admin-dashboard` (~/.claude/skills/admin-dashboard/
     expenses with the year to date (`FinanceKpiRow`, loader `getFinanceKpis()` in `src/lib/dashboard-kpis.ts`), finance
     quick actions. Accountants have no leave or MC, so no leave row, no Leave pages (redirected home) and no leave tiles in the app (Alfred, 22 Nov 2026);
   - staff / intern view: the decision email's figures, from the same `loadLeaveSummary()`, in order of importance for
-    pay (Alfred, 26 Nov 2026; salary = (20 − No Pay Leave − MC + Payback) × allowance ÷ 20): "Annual leave balance
+    pay (Alfred, 26 Nov 2026; salary = (20 − No Pay Leave − MC + Payback) × allowance ÷ 20): "AL balance
     (prorated)", "No Pay Leave balance" (14/yr, not prorated), "MC balance (prorated)" ("None" for interns), "Payback"
     (interns; staff only if they have one), "Time off" (interns, hours). Each tile's hint says how it is worked out;
     tile colour/link by label (`leaveTileStyle()` in `stats-cards.tsx`). Plus Off In Lieu (public holidays worked) when a
