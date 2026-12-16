@@ -993,3 +993,16 @@ model EmployeeNote {
 
   @@index([employeeId, createdAt])
 }
+
+/// The dates a bank statement file in the Drive folder covers (Alfred, 17 Dec 2026), worked out
+/// once from the file itself and kept, so the Bank Statements page does not re-read every file.
+model BankStatementFile {
+  driveFileId  String    @id
+  name         String
+  periodStart  DateTime? @db.Date
+  periodEnd    DateTime? @db.Date
+  transactions Int       @default(0)
+  /// Why the dates could not be read (not a DBS Excel statement, unreadable…); null when read.
+  parseError   String?
+  parsedAt     DateTime  @default(now())
+}

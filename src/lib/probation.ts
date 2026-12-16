@@ -203,3 +203,23 @@ export function ccpView(
   if (today > end) return { ccp: true, phase: "OVER", start, end, label: "CCP (over)", detail: `Career Conversion Programme: ${range}. The CCP period is over.` };
   return { ccp: true, phase: "ACTIVE", start, end, label: "CCP", detail: `Career Conversion Programme: ${range}.` };
 }
+
+/**
+ * Where a staff member stands, for the Staff list's Status column and filter (Alfred, 17 Dec 2026):
+ * Confirmed (probation passed, or none to serve: the directors), Probation (not started, running, or
+ * ended and waiting for a decision), Left (Resigned / Terminated / Inactive).
+ */
+export type StaffStanding = "CONFIRMED" | "PROBATION" | "LEFT";
+
+export function staffStanding(status: string, phase: ProbationPhase): StaffStanding {
+  if (status !== "ACTIVE" && status !== "ON_LEAVE") return "LEFT";
+  if (phase === "NOT_STARTED" || phase === "ON_PROBATION" || phase === "REVIEW_DUE") return "PROBATION";
+  return "CONFIRMED";
+}
+
+/** "7 Oct 2026 – 6 Jan 2027" for the Staff list; "—" when no probation is on file. */
+export function probationPeriodLabel(start: DateLike, end: DateLike): string {
+  const a = dayKey(start);
+  const b = dayKey(end);
+  return a && b ? `${prettyDay(a)} – ${prettyDay(b)}` : "—";
+}

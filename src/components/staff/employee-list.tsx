@@ -17,7 +17,7 @@ import { Search, Plus, Pencil } from "lucide-react";
 import type { Employee, Department, EmployeeStatus, Role } from "@prisma/client";
 import type { PaySummary } from "@/lib/pay-summary";
 import { formatCurrency } from "@/lib/utils";
-import { ccpView, probationView } from "@/lib/probation";
+import { ccpView, probationPeriodLabel, probationView, staffStanding } from "@/lib/probation";
 
 interface EmployeeListProps {
   employees: (Employee & { department: Department | null; user: { roles: Role[] } })[];
@@ -85,23 +85,40 @@ function formatDate(d: Date | string | null | undefined): string {
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-/** "On probation" / "Probation ended" and "CCP" next to a staff member's status (Alfred, 16 Dec 2026). */
-function StaffTags({ employee }: { employee: EmployeeListProps["employees"][number] }) {
-  const p = probationView({
+type ListEmployee = EmployeeListProps["employees"][number];
+
+const probationOf = (employee: ListEmployee) =>
+  probationView({
     email: employee.email,
     isIntern: employee.employmentType === "INTERN",
     probationStart: employee.probationStart,
     probationEnd: employee.probationEnd,
     probationStatus: employee.probationStatus,
   });
+
+/**
+ * A staff member's Status (Alfred, 17 Dec 2026): "Confirmed" or "Probation" while they work here
+ * ("Probation ended" in red once a decision is due), else Resigned / Terminated / Inactive. "On Leave"
+ * and the CCP tag sit next to it.
+ */
+function StaffStatus({ employee }: { employee: ListEmployee }) {
+  const p = probationOf(employee);
+  const standing = staffStanding(employee.status, p.phase);
   const c = ccpView(employee);
   return (
     <>
-      {p.phase === "ON_PROBATION" || p.phase === "NOT_STARTED" ? (
-        <Badge className="bg-amber-900 text-amber-200 border-amber-800" title={p.detail}>On probation</Badge>
-      ) : p.phase === "REVIEW_DUE" ? (
-        <Badge className="bg-red-900 text-red-200 border-red-800" title={p.detail}>Probation ended</Badge>
-      ) : null}
+      {standing === "LEFT" ? (
+        <Badge className={statusColors[employee.status]}>{statusLabels[employee.status]}</Badge>
+      ) : standing === "PROBATION" ? (
+        p.phase === "REVIEW_DUE" ? (
+          <Badge className="bg-red-900 text-red-200 border-red-800" title={p.detail}>Probation ended</Badge>
+        ) : (
+          <Badge className="bg-amber-900 text-amber-200 border-amber-800" title={p.detail}>Probation</Badge>
+        )
+      ) : (
+        <Badge className={statusColors.ACTIVE} title={p.phase === "PASSED" ? p.detail : undefined}>Confirmed</Badge>
+      )}
+      {employee.status === "ON_LEAVE" && <Badge className={statusColors.ON_LEAVE}>{statusLabels.ON_LEAVE}</Badge>}
       {c.phase === "ACTIVE" || c.phase === "NOT_STARTED" ? (
         <Badge className="bg-indigo-900 text-indigo-200 border-indigo-800" title={c.detail}>CCP</Badge>
       ) : c.phase === "OVER" ? (
@@ -162,7 +179,11 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
     const isCurrent = employee.status === "ACTIVE" || employee.status === "ON_LEAVE";
     const matchesStatus =
       statusFilter === "all" ||
-      (statusFilter === "ACTIVE" ? isCurrent : statusFilter === "PAST" ? !isCurrent : employee.status === statusFilter);
+      (statusFilter === "ACTIVE" ? isCurrent
+        : statusFilter === "PAST" ? !isCurrent
+        : statusFilter === "CONFIRMED" || statusFilter === "PROBATION"
+          ? staffStanding(employee.status, probationOf(employee).phase) === statusFilter
+          : employee.status === statusFilter);
 
     // A picked pay month lists the people with a payslip for that month.
     const matchesMonth = !pay || monthFilter === "latest" || summaryFor(employee.id) !== undefined;
@@ -205,17 +226,29 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                 </SelectContent>
               </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-[160px]">
+                <SelectTrigger className="w-full sm:w-[250px]" aria-label="Status">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ACTIVE">Active</SelectItem>
-                  <SelectItem value="PAST">Past (all who left)</SelectItem>
-                  <SelectItem value="all">Present and past</SelectItem>
-                  <SelectItem value="ON_LEAVE">On Leave</SelectItem>
-                  <SelectItem value="RESIGNED">Resigned</SelectItem>
-                  <SelectItem value="TERMINATED">Terminated</SelectItem>
-                  <SelectItem value="INACTIVE">Inactive</SelectItem>
+                  {kind === "staff" ? (
+                    <>
+                      <SelectItem value="ACTIVE">Active (all current)</SelectItem>
+                      <SelectItem value="CONFIRMED">Confirmed</SelectItem>
+                      <SelectItem value="PROBATION">Probation</SelectItem>
+                      <SelectItem value="PAST">Resigned / Terminated / Inactive</SelectItem>
+                      <SelectItem value="all">Present and past</SelectItem>
+                    </>
+                  ) : (
+                    <>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="PAST">Past (all who left)</SelectItem>
+                      <SelectItem value="all">Present and past</SelectItem>
+                      <SelectItem value="ON_LEAVE">On Leave</SelectItem>
+                      <SelectItem value="RESIGNED">Resigned</SelectItem>
+                      <SelectItem value="TERMINATED">Terminated</SelectItem>
+                      <SelectItem value="INACTIVE">Inactive</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
               {pay && payMonths.length > 0 && (
@@ -254,6 +287,7 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Employee ID</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Name</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Status</th>
+                {kind === "staff" && <th className="px-3 py-2 font-medium whitespace-nowrap">Probation Period</th>}
                 {pay && (
                   <>
                     <th className="px-3 py-2 font-medium whitespace-nowrap" title={monthFilter === "latest" ? "Month of the latest payslip" : "Pay month picked in the filter"}>Pay Month</th>
@@ -287,12 +321,18 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="flex gap-1">
-                      <Badge className={statusColors[employee.status]}>
-                        {statusLabels[employee.status]}
-                      </Badge>
-                      {kind === "staff" && <StaffTags employee={employee} />}
+                      {kind === "staff" ? (
+                        <StaffStatus employee={employee} />
+                      ) : (
+                        <Badge className={statusColors[employee.status]}>{statusLabels[employee.status]}</Badge>
+                      )}
                     </div>
                   </td>
+                  {kind === "staff" && (
+                    <td className="px-3 py-2 whitespace-nowrap text-gray-300">
+                      {probationPeriodLabel(employee.probationStart, employee.probationEnd)}
+                    </td>
+                  )}
                   {pay && <PayCells summary={summaryFor(employee.id)} intern={kind === "intern"} />}
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="flex gap-1">

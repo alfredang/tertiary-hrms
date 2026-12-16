@@ -151,9 +151,8 @@ const navigationGroups: NavGroup[] = [
           { name: "Bank Reconciliation", href: "/accounting/reconciliation", icon: Scale },
           {
             name: "Bank Statements",
-            href: "https://drive.google.com/drive/u/1/folders/1U6MCWuKZQ4wWZqn36AVHUeOD7a-URAaY",
+            href: "/accounting/bank-statements",
             icon: FolderOpen,
-            external: true,
           },
         ],
       },

@@ -117,3 +117,34 @@ describe("Career Conversion Programme", () => {
     expect(ccpView({ ccp: false, startDate: "2026-10-07" }, "2026-12-16")).toMatchObject({ ccp: false, phase: "NONE" });
   });
 });
+
+// Staff list Status and filter (Alfred, 17 Dec 2026): Confirmed / Probation / Resigned, Terminated, Inactive.
+import { probationPeriodLabel, staffStanding } from "@/lib/probation";
+
+describe("staff standing in the Staff list", () => {
+  it("is Probation before, during and after the period until a director decides", () => {
+    expect(staffStanding("ACTIVE", "NOT_STARTED")).toBe("PROBATION");
+    expect(staffStanding("ACTIVE", "ON_PROBATION")).toBe("PROBATION");
+    expect(staffStanding("ACTIVE", "REVIEW_DUE")).toBe("PROBATION");
+    expect(staffStanding("ON_LEAVE", "ON_PROBATION")).toBe("PROBATION");
+  });
+
+  it("is Confirmed once passed, and for people with no probation to serve", () => {
+    expect(staffStanding("ACTIVE", "PASSED")).toBe("CONFIRMED");
+    expect(staffStanding("ACTIVE", "EXEMPT")).toBe("CONFIRMED");
+    expect(staffStanding("ACTIVE", "NONE")).toBe("CONFIRMED");
+    expect(staffStanding("ON_LEAVE", "PASSED")).toBe("CONFIRMED");
+  });
+
+  it("is Left for anyone resigned, terminated or inactive, whatever the probation says", () => {
+    expect(staffStanding("RESIGNED", "PASSED")).toBe("LEFT");
+    expect(staffStanding("TERMINATED", "FAILED")).toBe("LEFT");
+    expect(staffStanding("INACTIVE", "ON_PROBATION")).toBe("LEFT");
+  });
+
+  it("prints the probation start and end dates", () => {
+    expect(probationPeriodLabel(new Date("2026-10-07T00:00:00Z"), new Date("2027-01-06T00:00:00Z"))).toBe("7 Oct 2026 – 6 Jan 2027");
+    expect(probationPeriodLabel(null, null)).toBe("—");
+    expect(probationPeriodLabel(new Date("2026-10-07T00:00:00Z"), null)).toBe("—");
+  });
+});
