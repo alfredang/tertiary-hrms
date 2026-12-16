@@ -79,11 +79,11 @@ describe("Appearance palettes (light premium blue + dark)", () => {
     walk(join(process.cwd(), "src"));
     expect(offenders).toEqual([]);
   });
-  it("starts everyone on System except the two accounts pinned to Light", () => {
+  it("starts everyone on Light (Alfred, 17 Dec 2026)", () => {
     expect(defaultAppearanceFor("angch@tertiaryinfotech.com")).toBe("light");
-    expect(defaultAppearanceFor(" TanSC@tertiaryinfotech.com ")).toBe("light");
-    expect(defaultAppearanceFor("someone@tertiaryinfotech.com")).toBe("system");
-    expect(defaultAppearanceFor(null)).toBe("system");
+    expect(defaultAppearanceFor("someone@tertiaryinfotech.com")).toBe("light");
+    expect(defaultAppearanceFor(null)).toBe("light");
+    expect(readFileSync(join(process.cwd(), "src/components/providers.tsx"), "utf8")).toContain("defaultTheme={DEFAULT_APPEARANCE}");
     expect(isAppearance("system")).toBe(true);
     expect(isAppearance("sepia")).toBe(false);
   });

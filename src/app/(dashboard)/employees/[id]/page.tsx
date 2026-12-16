@@ -21,6 +21,7 @@ import { PayMonthCard } from "@/components/employees/pay-month-card";
 import { latestPaySummaries } from "@/lib/pay-summary";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
 import { AdminNotesCard } from "@/components/employees/admin-notes-card";
+import { JobResponsibilitiesCard } from "@/components/employees/job-responsibilities-card";
 import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
 
 export const dynamic = 'force-dynamic';
@@ -158,6 +159,14 @@ export default async function EmployeeDetailPage({
 
       {/* What the admins must remember for this person (Alfred, 16 Dec 2026). Admin only. */}
       {isAdmin && <AdminNotesCard employeeId={employee.id} initial={adminNotes} />}
+
+      {/* The person's job functions as bullet points; an admin edits them (Alfred, 17 Dec 2026). */}
+      <JobResponsibilitiesCard
+        employeeId={employee.id}
+        title={employee.position}
+        initial={employee.jobResponsibilities ?? []}
+        canEdit={isAdmin}
+      />
 
       {/* Probation period and status, Pass / Fail for the directors, and the CCP tick (Alfred, 16 Dec 2026). */}
       {isStaffRecord && (

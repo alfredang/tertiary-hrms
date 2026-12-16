@@ -17,7 +17,7 @@ import { Search, Plus, Pencil } from "lucide-react";
 import type { Employee, Department, EmployeeStatus, Role } from "@prisma/client";
 import type { PaySummary } from "@/lib/pay-summary";
 import { formatCurrency } from "@/lib/utils";
-import { ccpView, probationPeriodLabel, probationView, staffStanding } from "@/lib/probation";
+import { ccpView, probationView, staffStanding } from "@/lib/probation";
 
 interface EmployeeListProps {
   employees: (Employee & { department: Department | null; user: { roles: Role[] } })[];
@@ -129,6 +129,10 @@ function StaffStatus({ employee }: { employee: ListEmployee }) {
 }
 
 const PAGE_SIZE = 20;
+
+const employmentTypeLabels: Record<string, string> = {
+  FULL_TIME: "Full Time", PART_TIME: "Part Time", CONTRACT: "Contract", INTERN: "Intern",
+};
 
 export function EmployeeList({ employees, departments, isAdmin = true, kind = "staff", pay }: EmployeeListProps) {
   const noun = kind === "intern" ? "interns" : "staff";
@@ -287,7 +291,13 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Employee ID</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Name</th>
                 <th className="px-3 py-2 font-medium whitespace-nowrap">Status</th>
-                {kind === "staff" && <th className="px-3 py-2 font-medium whitespace-nowrap">Probation Period</th>}
+                <th className="px-3 py-2 font-medium whitespace-nowrap">Role</th>
+                {kind === "staff" && <th className="px-3 py-2 font-medium whitespace-nowrap" title="Full Time, Part Time or Contract">Type</th>}
+                <th className="px-3 py-2 font-medium whitespace-nowrap">Email</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap">Tel</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap">Job Function</th>
+                <th className="px-3 py-2 font-medium whitespace-nowrap">Start Date</th>
+                {kind !== "staff" && <th className="px-3 py-2 font-medium whitespace-nowrap">End Date</th>}
                 {pay && (
                   <>
                     <th className="px-3 py-2 font-medium whitespace-nowrap" title={monthFilter === "latest" ? "Month of the latest payslip" : "Pay month picked in the filter"}>Pay Month</th>
@@ -297,12 +307,6 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                     <th className="px-3 py-2 font-medium whitespace-nowrap text-right">Take-Home Pay</th>
                   </>
                 )}
-                <th className="px-3 py-2 font-medium whitespace-nowrap">Role</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">Job Function</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">Email</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">Tel</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">Start Date</th>
-                <th className="px-3 py-2 font-medium whitespace-nowrap">End Date</th>
                 <th className="px-3 py-2 font-medium w-6"></th>
               </tr>
             </thead>
@@ -328,12 +332,6 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                       )}
                     </div>
                   </td>
-                  {kind === "staff" && (
-                    <td className="px-3 py-2 whitespace-nowrap text-gray-300">
-                      {probationPeriodLabel(employee.probationStart, employee.probationEnd)}
-                    </td>
-                  )}
-                  {pay && <PayCells summary={summaryFor(employee.id)} intern={kind === "intern"} />}
                   <td className="px-3 py-2 whitespace-nowrap">
                     <div className="flex gap-1">
                       {[...(employee.user.roles ?? [])].sort((a, b) => rolePriority[a] - rolePriority[b]).map((r) => (
@@ -343,9 +341,11 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                       ))}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-gray-400 whitespace-nowrap">
-                    {employee.department?.name ?? "—"}
-                  </td>
+                  {kind === "staff" && (
+                    <td className="px-3 py-2 text-gray-300 whitespace-nowrap">
+                      {employmentTypeLabels[employee.employmentType] ?? "—"}
+                    </td>
+                  )}
                   <td className="px-3 py-2 text-gray-400 whitespace-nowrap">
                     {employee.email.includes(".noemail@") ? "—" : employee.email}
                   </td>
@@ -353,11 +353,17 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                     {employee.phone ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-gray-400 whitespace-nowrap">
-                    {formatDate(employee.startDate)}
+                    {employee.department?.name ?? "—"}
                   </td>
                   <td className="px-3 py-2 text-gray-400 whitespace-nowrap">
-                    {formatDate(employee.endDate)}
+                    {formatDate(employee.startDate)}
                   </td>
+                  {kind !== "staff" && (
+                    <td className="px-3 py-2 text-gray-400 whitespace-nowrap">
+                      {formatDate(employee.endDate)}
+                    </td>
+                  )}
+                  {pay && <PayCells summary={summaryFor(employee.id)} intern={kind === "intern"} />}
                   <td className="px-3 py-2">
                     <Link
                       href={`/employees/${employee.id}`}

@@ -4,7 +4,7 @@ import { SessionProvider, useSession } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useTheme } from "next-themes";
 import { useEffect, useState } from "react";
-import { APPEARANCE_STORAGE_KEY, defaultAppearanceFor, isAppearance } from "@/lib/appearance";
+import { APPEARANCE_STORAGE_KEY, DEFAULT_APPEARANCE, defaultAppearanceFor, isAppearance } from "@/lib/appearance";
 
 /** Keeps the browser / PWA chrome colour in step with the page. */
 function BrowserThemeColor() {
@@ -17,7 +17,7 @@ function BrowserThemeColor() {
 
 /**
  * Applies the signed-in person's starting appearance when this browser has no saved choice
- * (Light for the accounts in LIGHT_DEFAULT_EMAILS; everyone else stays on System).
+ * (Light for everyone, Alfred, 17 Dec 2026).
  */
 function AccountAppearanceDefault() {
   const { data: session } = useSession();
@@ -53,8 +53,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionProvider>
-      {/* Light / Dark / System, chosen in My Profile -> Appearance (Alfred, 19 Nov 2026). */}
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem themes={["light", "dark"]}
+      {/* Light by default; Light / Dark / System chosen in My Profile -> Appearance. */}
+      <ThemeProvider attribute="class" defaultTheme={DEFAULT_APPEARANCE} enableSystem themes={["light", "dark"]}
         storageKey={APPEARANCE_STORAGE_KEY} disableTransitionOnChange>
         <BrowserThemeColor />
         <AccountAppearanceDefault />
