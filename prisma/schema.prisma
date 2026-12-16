@@ -978,3 +978,18 @@ model Sop {
 
   @@index([category, sortOrder])
 }
+
+/// Admin-only notes on a person (Alfred, 16 Dec 2026), e.g. a pay adjustment to make at month end.
+/// Deliberately not a relation on Employee: no profile or app query can pick it up by accident.
+model EmployeeNote {
+  id         String    @id @default(cuid())
+  employeeId String
+  text       String
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  /// Set when the note has been dealt with; kept for the record.
+  doneAt     DateTime?
+  doneBy     String?
+
+  @@index([employeeId, createdAt])
+}

@@ -20,6 +20,7 @@ import { LatestPayslipCard } from "@/components/employees/latest-payslip-card";
 import { PayMonthCard } from "@/components/employees/pay-month-card";
 import { latestPaySummaries } from "@/lib/pay-summary";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
+import { AdminNotesCard } from "@/components/employees/admin-notes-card";
 import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
 
 export const dynamic = 'force-dynamic';
@@ -123,6 +124,13 @@ export default async function EmployeeDetailPage({
   // Admins can edit any record regardless of which view they're in
   const canEdit = isAdmin;
   const latestPay = isAdmin ? (await latestPaySummaries([employee.id]))[employee.id] : undefined;
+  // Admin notes (a deduction to make at month end, ...): admins only, never sent to anyone else.
+  const adminNotes = isAdmin
+    ? (await prisma.employeeNote.findMany({ where: { employeeId: employee.id }, orderBy: { createdAt: "desc" } })).map((n) => ({
+        id: n.id, text: n.text, createdBy: n.createdBy, createdAt: n.createdAt.toISOString(),
+        doneAt: n.doneAt ? n.doneAt.toISOString() : null, doneBy: n.doneBy,
+      }))
+    : [];
 
   // This year's leave: calendar-year rows plus an internship pool covering today.
   const leaveProfile = await getLeaveProfile(employee.id);
@@ -147,6 +155,9 @@ export default async function EmployeeDetailPage({
         </div>
       )}
       <EmployeeDetailEditable employee={employee} departments={departments} canEdit={canEdit} />
+
+      {/* What the admins must remember for this person (Alfred, 16 Dec 2026). Admin only. */}
+      {isAdmin && <AdminNotesCard employeeId={employee.id} initial={adminNotes} />}
 
       {/* Probation period and status, Pass / Fail for the directors, and the CCP tick (Alfred, 16 Dec 2026). */}
       {isStaffRecord && (
