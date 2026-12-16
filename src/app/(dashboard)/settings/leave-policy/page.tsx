@@ -47,6 +47,35 @@ export default function LeavePolicyPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [edits, setEdits] = useState<Record<string, Partial<LeaveType>>>({});
+  // Default probation for new staff, in months from the start date (Alfred, 16 Dec 2026).
+  const [probationMonths, setProbationMonths] = useState<string>("3");
+  const [savingProbation, setSavingProbation] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/settings/probation")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && typeof d.probationMonths === "number") setProbationMonths(String(d.probationMonths)); })
+      .catch(() => {});
+  }, []);
+
+  async function saveProbation() {
+    setSavingProbation(true);
+    try {
+      const res = await fetch("/api/settings/probation", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ probationMonths: Number(probationMonths) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "Could not save");
+      setProbationMonths(String(json.probationMonths));
+      toast({ title: "Saved", description: `New staff start on ${json.probationMonths} month(s) of probation.` });
+    } catch (e: any) {
+      toast({ title: "Save failed", description: e?.message ?? "Unknown error", variant: "destructive" });
+    } finally {
+      setSavingProbation(false);
+    }
+  }
 
   useEffect(() => {
     fetch("/api/settings/leave-types")
@@ -124,6 +153,37 @@ export default function LeavePolicyPage() {
         year for staff and interns, not prorated (the days fields on its card below do not change this).
         Carried-forward days expire after <strong>1 year</strong> and cannot roll again.
       </div>
+
+      {/* Probation: default period for new staff */}
+      <Card className="bg-gray-950 border-gray-700" data-testid="probation-setting">
+        <CardContent className="p-0">
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-gray-700">
+            <span className="font-semibold text-white text-sm">Probation Period</span>
+            <span className="text-xs px-2 py-0.5 rounded-full bg-amber-900 text-amber-300">Staff only</span>
+          </div>
+          <div className="px-5 py-4 flex flex-wrap items-end gap-5">
+            <Field label="Default probation (months from the start date)" hint="0 = no probation for new staff">
+              <Input
+                type="number"
+                min={0}
+                max={24}
+                value={probationMonths}
+                onChange={(e) => setProbationMonths(e.target.value)}
+                className="bg-gray-950 border-gray-600 text-white h-9 w-32"
+              />
+            </Field>
+            <Button size="sm" onClick={saveProbation} disabled={savingProbation || probationMonths === ""} className="bg-blue-600 hover:bg-blue-700 text-on-color min-w-[80px]">
+              {savingProbation ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (<><Save className="h-3.5 w-3.5 mr-1.5" />Save</>)}
+            </Button>
+          </div>
+          <p className="px-5 pb-4 text-xs text-gray-500 allow-wrap">
+            During probation there is no paid leave and no paid MC: every leave and MC is filed as No Pay Leave. The directors
+            (Alfred Ang, Tan Soik Ching) and interns have no probation. When a probation ends the directors get a Pass / Fail
+            email; fail terminates the staff account. This default applies to staff created from now on; change one
+            person&apos;s own start and end date on their staff page.
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="space-y-3">
         {visible.map((lt) => {

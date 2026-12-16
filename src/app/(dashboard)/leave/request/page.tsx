@@ -93,6 +93,7 @@ export default async function LeaveRequestPage({
         alEntitlementPeriodEnd={alData.periodEnd}
         defaultLeaveTypeCode={params.type}
         isIntern={profile?.isIntern ?? false}
+        onProbation={profile?.onProbation ?? false}
         npl={npl}
         nplAnnualCap={npl.cap}
       />

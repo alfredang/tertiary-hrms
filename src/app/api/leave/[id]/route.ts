@@ -12,6 +12,7 @@ import {
   nplCapMessage,
   NPL_CODE,
 } from "@/lib/leave-policy";
+import { probationFilesAsNpl } from "@/lib/probation";
 import { getLeaveProfile, getNplStatus } from "@/lib/leave-allowance";
 import { getAnnualLeaveBalance } from "@/lib/annual-leave";
 import { annualLeaveAmounts, withinAnnualLeavePeriod } from "@/lib/annual-leave-policy";
@@ -214,6 +215,15 @@ export async function PATCH(
     const isMedical = isMedicalLeaveCode(leaveType?.code);
     const oldBalanceDays = Number(leaveRequest.balanceDays ?? oldDays);
     const pendingWithoutOld = Number(balance.pending) - oldBalanceDays;
+
+    // On probation there is no paid leave or paid MC (src/lib/probation.ts): a paid request cannot be
+    // edited and kept; it is cancelled and applied for again, which files it as No Pay Leave.
+    if (employee?.onProbation && probationFilesAsNpl(leaveType?.code)) {
+      return NextResponse.json(
+        { error: "You are on probation, so there is no paid leave or paid MC. Cancel this request and apply again: it will be filed as No Pay Leave.", code: "ON_PROBATION", suggestedLeaveTypeCode: NPL_CODE },
+        { status: 400 }
+      );
+    }
 
     if (isMedical && employee?.isIntern) {
       return NextResponse.json(

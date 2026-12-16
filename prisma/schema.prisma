@@ -104,6 +104,18 @@ model Employee {
   habitapEventId    String?
   woodsSquareInvite Boolean           @default(false)
   woodsSquareEmail  String?
+  /// Probation (Alfred, 16 Dec 2026; src/lib/probation.ts): staff only, never the directors or interns.
+  /// Dates are the first and last day. Status ON_PROBATION | PASSED | FAILED; null = no probation.
+  probationStart        DateTime?
+  probationEnd          DateTime?
+  probationStatus       String?
+  probationDecidedAt    DateTime?
+  probationDecidedBy    String?
+  probationReviewSentAt DateTime?
+  /// Career Conversion Programme: one year from the start date unless ccpStart / ccpEnd say otherwise.
+  ccp               Boolean           @default(false)
+  ccpStart          DateTime?
+  ccpEnd            DateTime?
   department        Department?       @relation(fields: [departmentId], references: [id])
   manager           Employee?         @relation("EmployeeToEmployee", fields: [managerId], references: [id])
   subordinates      Employee[]        @relation("EmployeeToEmployee")
@@ -423,6 +435,8 @@ model CompanySettings {
   payslipHeaderNote     String?
   payslipTitle          String?
   autoDeactivateInterns Boolean  @default(true)
+  /// Default probation for new staff, in months from the start date (Settings → Leave Policy).
+  probationMonths       Int      @default(3)
 }
 
 model ApprovalToken {

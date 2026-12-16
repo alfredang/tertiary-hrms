@@ -31,6 +31,7 @@ import { annualLeaveAmounts, withinAnnualLeavePeriod } from "@/lib/annual-leave-
 import { getNplDays } from "@/lib/npl-payback-store";
 import { prettyDay } from "@/lib/npl-payback";
 import { AL_FOR_NPL_REASON } from "@/lib/npl-to-al";
+import { PROBATION_LEAVE_MESSAGE, probationFilesAsNpl } from "@/lib/probation";
 
 const leaveRequestSchema = z.object({
   leaveTypeId: z.string().min(1, "Leave type is required"),
@@ -131,7 +132,16 @@ export async function POST(req: NextRequest) {
     // Interns have no MC (0 days): an MC from an intern is filed as No Pay Leave automatically,
     // the same as the web form does — for the apps too (Alfred, 24 Nov 2026).
     const internSick = isMedicalLeaveCode(requestedType?.code) && !!employee?.isIntern;
-    const leaveType = internSick ? await prisma.leaveType.findUnique({ where: { code: NPL_CODE } }) : requestedType;
+    // On probation there is no paid leave or paid MC (Alfred, 16 Dec 2026): every leave type except
+    // No Pay Leave and Off In Lieu is filed as No Pay Leave, for the web and the apps alike.
+    const probationUnpaid = !internSick && !!employee?.onProbation && probationFilesAsNpl(requestedType?.code);
+    if (probationUnpaid && coversNpl) {
+      return NextResponse.json({ error: "You are on probation, so there is no annual leave to replace a No Pay Leave day with.", code: "ON_PROBATION" }, { status: 400 });
+    }
+    const leaveType = internSick || probationUnpaid ? await prisma.leaveType.findUnique({ where: { code: NPL_CODE } }) : requestedType;
+    if (probationUnpaid && !leaveType) {
+      return NextResponse.json({ error: PROBATION_LEAVE_MESSAGE, code: "ON_PROBATION", suggestedLeaveTypeCode: NPL_CODE }, { status: 400 });
+    }
     if (internSick && !leaveType) {
       return NextResponse.json(
         { error: INTERN_MC_MESSAGE, code: "INTERN_MC_NOT_PAID", suggestedLeaveTypeCode: NPL_CODE },
@@ -139,8 +149,10 @@ export async function POST(req: NextRequest) {
       );
     }
     const leaveTypeId = leaveType?.id ?? requestedLeaveTypeId;
-    const reason = internSick
+    const reason = internSick || (probationUnpaid && isMedicalLeaveCode(requestedType?.code))
       ? `Sick leave (MC)${requestedReason ? ` — ${requestedReason}` : ""}`
+      : probationUnpaid
+        ? `${requestedType?.name ?? "Leave"} (on probation)${requestedReason ? ` — ${requestedReason}` : ""}`
       : coversNpl
         ? `${AL_FOR_NPL_REASON(startDate.slice(0, 10))}${requestedReason ? ` — ${requestedReason}` : ""}`
         : requestedReason;
@@ -469,7 +481,13 @@ export async function POST(req: NextRequest) {
     }
 
     // convertedToNpl: an intern's MC was filed as No Pay Leave (additive field for the apps).
-    return NextResponse.json(internSick ? { ...leaveRequest, convertedToNpl: true } : leaveRequest, { status: 201 });
+    // onProbation: filed as No Pay Leave because the person is on probation (same additive flag).
+    return NextResponse.json(
+      internSick || probationUnpaid
+        ? { ...leaveRequest, convertedToNpl: true, ...(probationUnpaid ? { onProbation: true, notice: PROBATION_LEAVE_MESSAGE } : {}) }
+        : leaveRequest,
+      { status: 201 },
+    );
   } catch (error) {
     console.error("Error creating leave request:", error);
     const msg = error instanceof Error ? error.message : String(error);

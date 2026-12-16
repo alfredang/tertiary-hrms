@@ -1,0 +1,11 @@
+-- Probation period and Career Conversion Programme (Alfred, 16 Dec 2026). Additive only.
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationStart" TIMESTAMP(3);
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationEnd" TIMESTAMP(3);
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationStatus" TEXT;
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationDecidedAt" TIMESTAMP(3);
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationDecidedBy" TEXT;
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "probationReviewSentAt" TIMESTAMP(3);
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "ccp" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "ccpStart" TIMESTAMP(3);
+ALTER TABLE "Employee" ADD COLUMN IF NOT EXISTS "ccpEnd" TIMESTAMP(3);
+ALTER TABLE "CompanySettings" ADD COLUMN IF NOT EXISTS "probationMonths" INTEGER NOT NULL DEFAULT 3;

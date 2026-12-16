@@ -1,5 +1,6 @@
 "use client";
 
+import { probationFilesAsNpl } from "@/lib/probation";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,6 +37,8 @@ interface LeaveRequestFormProps {
   alEntitlementPeriodEnd?: string; // fixed internship end; absent for calendar-year AL
   defaultLeaveTypeCode?: string; // e.g. "MC" to pre-select Medical Leave
   isIntern?: boolean;        // interns have no paid MC — sick leave goes in as No Pay Leave
+  /** On probation: no paid leave or paid MC; the server files every leave as No Pay Leave. */
+  onProbation?: boolean;
   npl?: { cap: number; used: number; pending: number; remaining: number }; // yearly NPL cap status
   nplAnnualCap?: number;
 }
@@ -46,6 +49,7 @@ export function LeaveRequestForm({
   alRemaining = 0,
   defaultLeaveTypeCode,
   isIntern = false,
+  onProbation = false,
   npl = { cap: 0, used: 0, pending: 0, remaining: 0 },
   nplAnnualCap = 14,
 }: LeaveRequestFormProps) {
@@ -72,13 +76,16 @@ export function LeaveRequestForm({
 
   const selectedLeaveType = leaveTypes.find((t) => t.id === leaveTypeId);
   const isMC = selectedLeaveType?.code === "MC" || selectedLeaveType?.code === "SL";
-  const isAL = selectedLeaveType?.code === "AL";
+  // On probation there is no paid leave or paid MC: every type except No Pay Leave and Off In Lieu
+  // goes in as No Pay Leave (the server does the same for the apps; src/lib/probation.ts).
+  const probationUnpaid = onProbation && probationFilesAsNpl(selectedLeaveType?.code);
+  const isAL = selectedLeaveType?.code === "AL" && !probationUnpaid;
   const isOT = selectedLeaveType?.code === "AL_OT";
   const nplType = leaveTypes.find((t) => t.code === "NPL");
   const isNPL = selectedLeaveType?.code === "NPL";
   // Interns have no paid MC: their sick leave is submitted as No Pay Leave (with the MC attached).
   const internSick = isIntern && isMC;
-  const submitAsNpl = isNPL || internSick;
+  const submitAsNpl = isNPL || internSick || probationUnpaid;
 
   const isSingleDay = startDate && endDate && startDate === endDate;
   const isMultiDay = startDate && endDate && startDate < endDate;
@@ -183,6 +190,7 @@ export function LeaveRequestForm({
         documentFileName = uploadData.fileName;
       }
 
+      // Probation: send the type picked; the server files it as No Pay Leave and words the reason.
       const submitTypeId = internSick && nplType ? nplType.id : leaveTypeId;
       const submitReason = internSick ? `Sick leave (MC)${reason ? ` — ${reason}` : ""}` : reason;
 
@@ -458,6 +466,12 @@ export function LeaveRequestForm({
     if (!submitAsNpl) return null;
     return (
       <div className={`rounded-lg p-3 border space-y-2 text-xs ${nplExceeded ? "bg-red-950/20 border-red-800/40" : "bg-amber-950/20 border-amber-800/40"}`}>
+        {probationUnpaid && (
+          <p className="flex items-start gap-1.5 text-amber-300" data-testid="probation-leave-notice">
+            <Info className="h-3 w-3 mt-0.5 shrink-0" />
+            <span>You are on probation, so there is no paid leave or paid MC yet. This request will be filed as <strong>No Pay Leave</strong>{isMC ? " with your medical certificate attached" : ""}.</span>
+          </p>
+        )}
         {internSick && (
           <p className="flex items-start gap-1.5 text-amber-300">
             <Info className="h-3 w-3 mt-0.5 shrink-0" />
@@ -487,6 +501,7 @@ export function LeaveRequestForm({
     if (type.code === "AL_OT") return `${type.name} (${otBalance} days available)`;
     if (type.code === "AL") return `${type.name} (${alRemaining} days available)`;
     if (type.code === "NPL") return `${type.name} (${npl.remaining} of ${npl.cap} days left)`;
+    if (onProbation && probationFilesAsNpl(type.code)) return `${type.name} (unpaid on probation: goes in as No Pay Leave)`;
     if (isIntern && (type.code === "MC" || type.code === "SL")) return `${type.name} (unpaid for interns — goes in as No Pay Leave)`;
     if (type.defaultDays > 0) return `${type.name} (${type.defaultDays} days/year)`;
     return type.name;
@@ -608,7 +623,7 @@ export function LeaveRequestForm({
               disabled={isLoading || !leaveTypeId || !startDate || !endDate || !days || parseFloat(days) < 0.5 || (isOT && parseFloat(days) > otBalance) || alExcess || nplExceeded || (internSick && !nplType)}
             >
               <Send className="h-4 w-4 mr-2" />
-              {isLoading ? "Submitting..." : alExcess ? "Exceeds AL — use No Pay Leave" : alSplit ? "Submit Request (AL + No Pay Leave)" : internSick ? "Submit as No Pay Leave" : "Submit Request"}
+              {isLoading ? "Submitting..." : alExcess ? "Exceeds AL — use No Pay Leave" : alSplit ? "Submit Request (AL + No Pay Leave)" : internSick || probationUnpaid ? "Submit as No Pay Leave" : "Submit Request"}
             </Button>
           </div>
         </CardContent>

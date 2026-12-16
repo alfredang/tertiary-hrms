@@ -7,6 +7,8 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { updateEmployeeSchema } from "@/lib/validations/employee";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
+import { getProbationMonths } from "@/lib/probation-store";
+import { dayKey, periodEnd } from "@/lib/probation";
 
 export async function PATCH(
   req: NextRequest,
@@ -96,6 +98,22 @@ export async function PATCH(
       }
     }
 
+    // A corrected start date moves a probation still on its default dates with it; own dates stay.
+    let probationShift: { probationStart: Date; probationEnd: Date; probationReviewSentAt: null } | null = null;
+    const newStart = employmentInfo?.startDate ? String(employmentInfo.startDate).slice(0, 10) : null;
+    const oldStart = dayKey(employee.startDate);
+    if (newStart && /^\d{4}-\d{2}-\d{2}$/.test(newStart) && newStart !== oldStart && employee.probationStatus === "ON_PROBATION") {
+      const months = await getProbationMonths();
+      const onDefault = !!oldStart && months > 0 && dayKey(employee.probationStart) === oldStart && dayKey(employee.probationEnd) === periodEnd(oldStart, months);
+      if (onDefault) {
+        probationShift = {
+          probationStart: new Date(`${newStart}T00:00:00.000Z`),
+          probationEnd: new Date(`${periodEnd(newStart, months)}T00:00:00.000Z`),
+          probationReviewSentAt: null,
+        };
+      }
+    }
+
     // 5. Update in transaction for data consistency
     const updated = await prisma.$transaction(async (tx) => {
       // Helper: convert empty strings to undefined so Prisma skips them
@@ -138,6 +156,7 @@ export async function PATCH(
         where: { id },
         data: {
           ...employeeData,
+          ...(probationShift ?? {}),
           updatedAt: new Date(),
         },
         include: {

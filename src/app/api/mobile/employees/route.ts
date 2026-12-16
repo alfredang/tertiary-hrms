@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso } from "@/lib/mobile-api";
 import { isInternRoles } from "@/lib/leave-policy";
+import { ccpJson, probationJson } from "@/lib/probation-store";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,9 @@ export async function GET() {
       startDate: ctx.isAdmin ? iso(e.startDate) : null,
       // Approvers see staff and interns as two lists (web: Staff Management / Intern Management).
       intern: ctx.isAdmin ? isInternRoles(e.user?.roles) : null,
+      // Probation and CCP (16 Dec 2026): same objects as GET /api/employees/{id}/probation.
+      probation: ctx.isAdmin ? probationJson(e) : null,
+      ccp: ctx.isAdmin ? ccpJson(e) : null,
     })),
   });
 }

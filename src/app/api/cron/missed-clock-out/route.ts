@@ -6,6 +6,7 @@ import { cronAuthError, escapeHtml, notifyAdmins, sgtToday, staffAlertCc } from 
 import { withCronRun } from "@/lib/cron-runs";
 import { januaryAlRollover } from "@/lib/al-rollover";
 import { monthEndPayroll } from "@/lib/payroll-month-end";
+import { sendProbationReviews } from "@/lib/probation-store";
 import { getActiveClockInRequired, getMissedPunches } from "@/lib/hr-insights";
 import { addDays } from "@/lib/attendance-policy";
 
@@ -40,6 +41,8 @@ export async function GET(req: NextRequest) {
             ...(await sendBirthdayAlerts()),
             ...(await sendAwayTodayAlert()),
             ...(await januaryAlRollover()),
+            // Probation ended with no decision: Pass / Fail email to the directors (src/lib/probation-store.ts).
+            ...(await sendProbationReviews()),
             ...(await monthEndPayroll().catch((err) => ({ payroll: `failed: ${err instanceof Error ? err.message : String(err)}` }))),
           }
         : runReminder()),

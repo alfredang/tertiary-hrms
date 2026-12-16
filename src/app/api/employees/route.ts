@@ -10,6 +10,7 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { provisionEmployeeFolder } from "@/lib/drive";
+import { newEmployeeProbation } from "@/lib/probation-store";
 
 export async function POST(req: NextRequest) {
   try {
@@ -73,6 +74,13 @@ export async function POST(req: NextRequest) {
     }, 0);
     const employeeId = `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
 
+    // Staff start on probation (default months from Settings); interns and the directors have none.
+    const probation = await newEmployeeProbation({
+      email: personalInfo.email,
+      isIntern: effectiveRole === "INTERN",
+      startDate: employmentInfo?.startDate ? new Date(employmentInfo.startDate) : null,
+    });
+
     const result = await prisma.$transaction(async (tx) => {
       // Reuse existing User (Google OAuth sign-in) or create new one.
       // For interns, force roles to exactly ["INTERN"] — an intern is always an intern,
@@ -128,6 +136,7 @@ export async function POST(req: NextRequest) {
             : null,
           status: employmentInfo?.status || undefined,
           monthlyLeaveRate: employmentInfo?.monthlyLeaveRate ?? null,
+          ...probation,
           managerId: await resolveDefaultManagerId(
             (employmentInfo as any)?.managerId,
             personalInfo.email,

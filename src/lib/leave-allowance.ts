@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getPaidBackDays } from "@/lib/npl-payback-store";
-import { isInternRoles, isPartTimeEmployment, nplAnnualCap, nplStatus, NPL_CODE, partTimeHasNoLeave, type NplStatus } from "@/lib/leave-policy";
+import { probationView } from "@/lib/probation";
+import { isInternEmployee, isInternRoles, isPartTimeEmployment, nplAnnualCap, nplStatus, NPL_CODE, partTimeHasNoLeave, type NplStatus } from "@/lib/leave-policy";
 
 /** The employee fields every leave-policy check needs. */
 export interface LeaveProfile {
@@ -10,12 +11,17 @@ export interface LeaveProfile {
   isIntern: boolean;
   /** Part-time staff: no AL, MC, No Pay Leave or compassionate leave. */
   isPartTime?: boolean;
+  /** On probation today: no paid leave or paid MC, every leave is filed as No Pay Leave. */
+  onProbation?: boolean;
 }
 
 export async function getLeaveProfile(employeeId: string): Promise<LeaveProfile | null> {
   const e = await prisma.employee.findUnique({
     where: { id: employeeId },
-    select: { startDate: true, endDate: true, monthlyLeaveRate: true, employmentType: true, user: { select: { roles: true } } },
+    select: {
+      startDate: true, endDate: true, monthlyLeaveRate: true, employmentType: true, user: { select: { roles: true } },
+      email: true, probationStart: true, probationEnd: true, probationStatus: true,
+    },
   });
   if (!e) return null;
   return {
@@ -24,6 +30,13 @@ export async function getLeaveProfile(employeeId: string): Promise<LeaveProfile 
     monthlyLeaveRate: e.monthlyLeaveRate != null ? Number(e.monthlyLeaveRate) : null,
     isIntern: isInternRoles(e.user?.roles),
     isPartTime: isPartTimeEmployment(e.employmentType),
+    onProbation: probationView({
+      email: e.email,
+      isIntern: isInternEmployee({ employmentType: e.employmentType, roles: e.user?.roles }),
+      probationStart: e.probationStart,
+      probationEnd: e.probationEnd,
+      probationStatus: e.probationStatus,
+    }).restricted,
   };
 }
 

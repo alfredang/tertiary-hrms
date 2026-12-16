@@ -5,6 +5,8 @@ import { PasswordChangeCard } from "@/components/profile/password-change-card";
 import { WorkScheduleCard } from "@/components/profile/work-schedule-card";
 import { ThemeCard } from "@/components/profile/theme-card";
 import { EmployeeDetailEditable } from "@/components/employees/employee-detail-editable";
+import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
+import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,11 @@ export default async function ProfilePage() {
 
   const departments = await prisma.department.findMany({ orderBy: { name: "asc" } });
   const employeeWithUser = { ...user.employee, user: { roles: user.roles } };
+  // Staff see their own probation period and CCP (read only; the admins edit it on the staff page).
+  const probation = probationJson(employeeWithUser);
+  const ccp = ccpJson(user.employee);
+  const showProbation = (probation.applies && probation.phase !== "NONE") || ccp.ccp;
+  const probationMonths = showProbation ? await getProbationMonths() : 0;
 
   return (
     <div className="space-y-6">
@@ -53,6 +60,17 @@ export default async function ProfilePage() {
           />
         }
       />
+
+      {showProbation && (
+        <ProbationCcpCard
+          employeeId={user.employee.id}
+          employeeName={user.employee.name}
+          probation={probation}
+          ccp={ccp}
+          defaultMonths={probationMonths}
+          canEdit={false}
+        />
+      )}
 
       <ThemeCard />
       <PasswordChangeCard />

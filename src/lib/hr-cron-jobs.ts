@@ -20,7 +20,7 @@ export const HR_CRON_JOBS: BuiltInCronJob[] = [
     id: "missed-clock-out-rollup",
     name: "Intern Missed Punch Roll-up, Birthdays + Away Today (Admins)",
     description:
-      "Every morning, sends Alfred Ang and Tan Soik Ching one summary of every intern missed clock-in/clock-out in the last 7 days that has no correction filed (in-app notification + email). Silent when there are none. The same run notifies the admins (in-app + phone push) of each active staff member's and intern's birthday that day, and of who is on MC, leave or No Pay Leave today.",
+      "Every morning, sends Alfred Ang and Tan Soik Ching one summary of every intern missed clock-in/clock-out in the last 7 days that has no correction filed (in-app notification + email). Silent when there are none. The same run notifies the admins (in-app + phone push) of each active staff member's and intern's birthday that day, and of who is on MC, leave or No Pay Leave today. It also emails the directors a Pass / Fail request for each staff member whose probation has ended (again every 7 days until decided).",
     schedule: "Daily at 08:30 SGT",
     cron: "30 0 * * *",
     method: "GET",

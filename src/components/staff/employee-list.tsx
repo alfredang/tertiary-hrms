@@ -17,6 +17,7 @@ import { Search, Plus, Pencil } from "lucide-react";
 import type { Employee, Department, EmployeeStatus, Role } from "@prisma/client";
 import type { PaySummary } from "@/lib/pay-summary";
 import { formatCurrency } from "@/lib/utils";
+import { ccpView, probationView } from "@/lib/probation";
 
 interface EmployeeListProps {
   employees: (Employee & { department: Department | null; user: { roles: Role[] } })[];
@@ -82,6 +83,32 @@ function formatDate(d: Date | string | null | undefined): string {
   const date = d instanceof Date ? d : new Date(d);
   if (isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+/** "On probation" / "Probation ended" and "CCP" next to a staff member's status (Alfred, 16 Dec 2026). */
+function StaffTags({ employee }: { employee: EmployeeListProps["employees"][number] }) {
+  const p = probationView({
+    email: employee.email,
+    isIntern: employee.employmentType === "INTERN",
+    probationStart: employee.probationStart,
+    probationEnd: employee.probationEnd,
+    probationStatus: employee.probationStatus,
+  });
+  const c = ccpView(employee);
+  return (
+    <>
+      {p.phase === "ON_PROBATION" || p.phase === "NOT_STARTED" ? (
+        <Badge className="bg-amber-900 text-amber-200 border-amber-800" title={p.detail}>On probation</Badge>
+      ) : p.phase === "REVIEW_DUE" ? (
+        <Badge className="bg-red-900 text-red-200 border-red-800" title={p.detail}>Probation ended</Badge>
+      ) : null}
+      {c.phase === "ACTIVE" || c.phase === "NOT_STARTED" ? (
+        <Badge className="bg-indigo-900 text-indigo-200 border-indigo-800" title={c.detail}>CCP</Badge>
+      ) : c.phase === "OVER" ? (
+        <Badge className="bg-gray-900 text-gray-300 border-gray-800" title={c.detail}>CCP (over)</Badge>
+      ) : null}
+    </>
+  );
 }
 
 const PAGE_SIZE = 20;
@@ -259,9 +286,12 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                     {employee.name}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <Badge className={statusColors[employee.status]}>
-                      {statusLabels[employee.status]}
-                    </Badge>
+                    <div className="flex gap-1">
+                      <Badge className={statusColors[employee.status]}>
+                        {statusLabels[employee.status]}
+                      </Badge>
+                      {kind === "staff" && <StaffTags employee={employee} />}
+                    </div>
                   </td>
                   {pay && <PayCells summary={summaryFor(employee.id)} intern={kind === "intern"} />}
                   <td className="px-3 py-2 whitespace-nowrap">

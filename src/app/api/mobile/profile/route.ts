@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso, num } from "@/lib/mobile-api";
 import { OFFICE_HOURS_LABEL, splitWorkWeek } from "@/lib/attendance-policy";
+import { ccpJson, probationJson } from "@/lib/probation-store";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,9 @@ export async function GET() {
       workingDays: splitWorkWeek(employee.workdays).working,
       offDays: splitWorkWeek(employee.workdays).off,
       officeHours: OFFICE_HOURS_LABEL,
+      // Probation and CCP (16 Dec 2026): same objects as GET /api/employees/{id}/probation.
+      probation: probationJson(employee),
+      ccp: ccpJson(employee),
     },
   });
 }

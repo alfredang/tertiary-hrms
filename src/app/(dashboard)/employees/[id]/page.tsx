@@ -19,6 +19,8 @@ import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { LatestPayslipCard } from "@/components/employees/latest-payslip-card";
 import { PayMonthCard } from "@/components/employees/pay-month-card";
 import { latestPaySummaries } from "@/lib/pay-summary";
+import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
+import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
 
 export const dynamic = 'force-dynamic';
 
@@ -129,6 +131,9 @@ export default async function EmployeeDetailPage({
     getNplStatus(employee.id, leaveProfile).catch(() => null),
   ]);
   const leaveView = buildLeaveBalanceView(currentLeaveRows, leaveProfile, nplNow);
+  // Probation and CCP: staff only (interns have neither).
+  const isStaffRecord = employee.employmentType !== "INTERN";
+  const probationMonths = isStaffRecord ? await getProbationMonths() : 0;
   const leaveEditRows = currentLeaveRows.map((b) => ({
     id: b.id, name: b.leaveType.name, code: b.leaveType.code,
     entitlement: Number(b.entitlement), carriedOver: Number(b.carriedOver), used: Number(b.used),
@@ -142,6 +147,18 @@ export default async function EmployeeDetailPage({
         </div>
       )}
       <EmployeeDetailEditable employee={employee} departments={departments} canEdit={canEdit} />
+
+      {/* Probation period and status, Pass / Fail for the directors, and the CCP tick (Alfred, 16 Dec 2026). */}
+      {isStaffRecord && (
+        <ProbationCcpCard
+          employeeId={employee.id}
+          employeeName={employee.name}
+          probation={probationJson(employee)}
+          ccp={ccpJson(employee)}
+          defaultMonths={probationMonths}
+          canEdit={isAdmin}
+        />
+      )}
 
       {/* The month's Annual Leave, No Pay Leave, MC (No Pay MC for interns, Paid MC for staff) and Payback,
           with a month filter, for working out the pay (Alfred, 26 Nov 2026). Admin only. */}

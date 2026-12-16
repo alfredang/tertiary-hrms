@@ -11,6 +11,8 @@ const { mockPrisma, mockAuth, state } = vi.hoisted(() => {
     balance: { entitlement: 7, used: 0, pending: 0, carriedOver: 0, earned: 0, autoDeducted: 0 },
     nplRows: [] as Array<{ days: number; status: string }>,
     employmentType: "FULL_TIME" as string,
+    email: "staff@tertiaryinfotech.com",
+    probation: null as null | { start: string; end: string; status: string },
   };
   return {
     state,
@@ -59,6 +61,8 @@ beforeEach(() => {
   state.balance = { entitlement: 7, used: 0, pending: 0, carriedOver: 0, earned: 0, autoDeducted: 0 };
   state.nplRows = [];
   state.employmentType = "FULL_TIME";
+  state.email = "staff@tertiaryinfotech.com";
+  state.probation = null;
 
   mockAuth.mockResolvedValue({ user: { id: "u1", role: "STAFF", employeeId: "emp1" } });
   mockPrisma.publicHoliday.findMany.mockResolvedValue([]);
@@ -71,6 +75,10 @@ beforeEach(() => {
     monthlyLeaveRate: null,
     employmentType: state.employmentType,
     user: { roles: state.roles },
+    email: state.email,
+    probationStart: state.probation ? new Date(`${state.probation.start}T00:00:00.000Z`) : null,
+    probationEnd: state.probation ? new Date(`${state.probation.end}T00:00:00.000Z`) : null,
+    probationStatus: state.probation?.status ?? null,
   }));
   mockPrisma.leaveRequest.findMany.mockImplementation(async (args: { where?: { leaveType?: { code?: string } } }) =>
     args?.where?.leaveType?.code === "NPL" ? state.nplRows : [],
@@ -254,5 +262,70 @@ describe("Rule 4 — interns have no paid MC", () => {
     const body = await res.json();
     expect(res.status).toBe(400);
     expect(body.available).toBe(2);
+  });
+});
+
+// Probation (Alfred, 16 Dec 2026): no paid leave and no paid MC; every leave is No Pay Leave.
+describe("Probation — all leave and MC is unpaid", () => {
+  const types = (code: string, name: string) =>
+    mockPrisma.leaveType.findUnique.mockImplementation(async (args: { where: { code?: string } }) => args.where.code === "NPL"
+      ? { id: "npl", code: "NPL", name: "No Pay Leave", defaultDays: 14 }
+      : { id: "lt", code, name, defaultDays: 14 });
+
+  beforeEach(() => {
+    // Today is 9 Nov 2026: joined 1 Sep, on probation until 30 Nov.
+    state.probation = { start: "2026-09-01", end: "2026-11-30", status: "ON_PROBATION" };
+  });
+
+  it("files annual leave as No Pay Leave", async () => {
+    types("AL", "Annual Leave");
+    const res = await submitLeave(req({ ...ONE_DAY, reason: "family" }));
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body).toMatchObject({ convertedToNpl: true, onProbation: true });
+    expect(mockPrisma.leaveRequest.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      leaveTypeId: "npl", days: 1, reason: "Annual Leave (on probation) — family",
+    }) }));
+  });
+
+  it("files an MC as No Pay Leave, worded like an intern's sick leave", async () => {
+    types("MC", "Medical Leave");
+    const res = await submitLeave(req({ ...ONE_DAY, reason: "fever" }));
+    expect(res.status).toBe(201);
+    expect(mockPrisma.leaveRequest.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({
+      leaveTypeId: "npl", reason: "Sick leave (MC) — fever",
+    }) }));
+  });
+
+  it("still holds the 14-day No Pay Leave cap", async () => {
+    types("AL", "Annual Leave");
+    state.nplRows = [{ days: 13, status: "APPROVED" }];
+    const res = await submitLeave(req(FIVE_DAYS));
+    expect(res.status).toBe(400);
+    expect((await res.json()).code).toBe("NPL_CAP_EXCEEDED");
+  });
+
+  it("stays unpaid after the end date until a director passes it", async () => {
+    types("AL", "Annual Leave");
+    state.probation = { start: "2026-08-01", end: "2026-10-31", status: "ON_PROBATION" };
+    const res = await submitLeave(req(ONE_DAY));
+    expect((await res.json()).onProbation).toBe(true);
+  });
+
+  it("is paid leave again once probation is passed", async () => {
+    types("AL", "Annual Leave");
+    state.probation = { start: "2026-09-01", end: "2026-11-30", status: "PASSED" };
+    const res = await submitLeave(req(ONE_DAY));
+    const body = await res.json();
+    expect(res.status).toBe(201);
+    expect(body.convertedToNpl).toBeUndefined();
+    expect(mockPrisma.leaveRequest.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ leaveTypeId: "lt" }) }));
+  });
+
+  it("never applies to the directors", async () => {
+    types("AL", "Annual Leave");
+    state.email = "tansc@tertiaryinfotech.com";
+    const res = await submitLeave(req(ONE_DAY));
+    expect((await res.json()).convertedToNpl).toBeUndefined();
   });
 });
