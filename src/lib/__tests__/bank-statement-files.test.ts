@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 vi.mock("@/lib/drive", () => ({ getDriveClient: vi.fn(), isDriveAuthRevoked: () => false, DRIVE_REAUTH_HINT: "" }));
 
-import { BANK_STATEMENTS_PER_PAGE, pageOf, sortStatementFiles, statementPeriod } from "@/lib/bank-statement-files";
+import { BANK_STATEMENTS_PER_PAGE, dayParam, inDateRange, pageOf, sortStatementFiles, statementPeriod } from "@/lib/bank-statement-files";
 
 // Bank Statements page (Alfred, 17 Dec 2026): start and end date of each file, 30 a page.
 describe("bank statement files", () => {
@@ -43,5 +43,34 @@ describe("bank statement files", () => {
     expect(pageOf(files, 0).page).toBe(1);
     expect(pageOf(files, Number.NaN).page).toBe(1);
     expect(pageOf([], 3)).toMatchObject({ page: 1, totalPages: 1, total: 0, items: [] });
+  });
+
+  // Date range filter (Alfred, 17 Dec 2026): statements whose dates overlap the range.
+  const files = [
+    { name: "dec", periodStart: "2026-12-05", periodEnd: "2026-12-13" },
+    { name: "nov-dec", periodStart: "2026-11-28", periodEnd: "2026-12-06" },
+    { name: "nov", periodStart: "2026-11-14", periodEnd: "2026-11-21" },
+    { name: "unread", periodStart: null, periodEnd: null },
+  ];
+  const names = (from: string | null, to: string | null) => inDateRange(files, from, to).map((f) => f.name);
+
+  it("keeps the statements whose dates overlap the range", () => {
+    expect(names("2026-12-01", "2026-12-31")).toEqual(["dec", "nov-dec"]);
+    expect(names("2026-11-21", "2026-11-21")).toEqual(["nov"]);
+    expect(names("2026-11-22", "2026-11-27")).toEqual([]);
+  });
+
+  it("takes an open end, a swapped range and no range", () => {
+    expect(names("2026-12-07", null)).toEqual(["dec"]);
+    expect(names(null, "2026-11-27")).toEqual(["nov"]);
+    expect(names("2026-12-31", "2026-12-01")).toEqual(["dec", "nov-dec"]);
+    expect(names(null, null)).toEqual(["dec", "nov-dec", "nov", "unread"]);
+  });
+
+  it("reads only a real day from the address", () => {
+    expect(dayParam("2026-12-05")).toBe("2026-12-05");
+    expect(dayParam("2026-02-30")).toBeNull();
+    expect(dayParam("5 Dec 2026")).toBeNull();
+    expect(dayParam(undefined)).toBeNull();
   });
 });

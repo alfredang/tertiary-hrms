@@ -52,6 +52,29 @@ export function pageOf<T>(items: T[], page: number, perPage: number = BANK_STATE
   return { page: current, totalPages, total: items.length, items: items.slice((current - 1) * perPage, current * perPage) };
 }
 
+/** A "YYYY-MM-DD" query value that is a real day, else null. Pure. */
+export function dayParam(value: string | undefined | null): string | null {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const d = new Date(`${value}T00:00:00.000Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value ? null : value;
+}
+
+/**
+ * The date range filter (Alfred, 17 Dec 2026): a statement is kept when the dates it covers overlap
+ * the range, so the statement holding a given day is always found. One end may be left open; a From
+ * after the To is read the other way round. A file with no dates is dropped once a range is set. Pure.
+ */
+export function inDateRange<T extends { periodStart: string | null; periodEnd: string | null }>(
+  rows: T[], from: string | null, to: string | null,
+): T[] {
+  if (!from && !to) return rows;
+  const [lo, hi] = from && to && from > to ? [to, from] : [from, to];
+  return rows.filter((r) => {
+    if (!r.periodStart || !r.periodEnd) return false;
+    return (!lo || r.periodEnd >= lo) && (!hi || r.periodStart <= hi);
+  });
+}
+
 function rethrow(err: unknown): never {
   if (isDriveAuthRevoked(err)) throw new Error(DRIVE_REAUTH_HINT);
   throw err;
