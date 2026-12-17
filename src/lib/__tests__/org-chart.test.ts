@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORG_DEPARTMENTS, buildOrgChart, initials, orgEmployeeIds, type OrgEmployee } from "@/lib/org-chart";
+import { ORG_DEPARTMENTS, buildOrgChart, initials, orgAgents, orgEmployeeIds, type OrgEmployee } from "@/lib/org-chart";
 
 const emp = (employeeId: string, over: Partial<OrgEmployee> = {}): OrgEmployee => ({
   id: `id-${employeeId}`,
@@ -56,5 +56,14 @@ describe("org chart", () => {
   it("initials skip the Dr. title", () => {
     expect(initials("Dr. Alfred Ang")).toBe("AA");
     expect(initials("Tael")).toBe("T");
+  });
+
+  it("lists the four AI agents with their department", () => {
+    expect(orgAgents().map((a) => [a.name, a.department, a.platform, a.host])).toEqual([
+      ["Orion", "Finance", "OpenClaw", "Hostinger VPS 3"],
+      ["Kael", "Operation", "OpenClaw", "Hostinger VPS 2"],
+      ["Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"],
+      ["Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"],
+    ]);
   });
 });

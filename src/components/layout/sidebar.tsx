@@ -16,6 +16,7 @@ import {
   Users,
   BarChart3,
   Network,
+  Bot,
   UserPlus,
   User,
   Clock,
@@ -115,6 +116,8 @@ const navigationGroups: NavGroup[] = [
       { name: "Employees", adminName: "Staff", href: "/employees", icon: Users, adminOnly: true as const },
       { name: "Interns", href: "/interns", icon: UserPlus, adminOnly: true as const },
       { name: "Trainers", href: "/trainers", icon: GraduationCap, trainerAdminOnly: true as const },
+      // The AI agents in the workforce, one card each (Alfred, 17 Dec 2026; list in src/lib/org-chart.ts).
+      { name: "AI Agents", href: "/ai-agents", icon: Bot, adminOnly: true as const },
     ],
   },
   {

@@ -8,6 +8,8 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    // Class names kept in lib code (e.g. department colours in src/lib/org-chart.ts) must be scanned too.
+    "./src/lib/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

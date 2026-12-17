@@ -119,6 +119,26 @@ export type OrgAgentCard = OrgAgentSpec & { key: string };
 export type OrgCard = OrgPersonCard | OrgAgentCard;
 export type OrgDepartmentView = Omit<OrgDepartmentSpec, "members"> & { members: OrgCard[]; people: number; agents: number };
 
+export type OrgAgentView = OrgAgentSpec & {
+  departmentId: string;
+  department: string;
+  tone: OrgDepartmentSpec["tone"];
+};
+
+/** Every AI agent in the workforce, in chart order, with its department (People → AI Agents). */
+export function orgAgents(): OrgAgentView[] {
+  const seen = new Set<string>();
+  const out: OrgAgentView[] = [];
+  for (const d of ORG_DEPARTMENTS) {
+    for (const m of d.members) {
+      if (m.kind !== "agent" || seen.has(m.name)) continue;
+      seen.add(m.name);
+      out.push({ ...m, departmentId: d.id, department: d.name, tone: d.tone });
+    }
+  }
+  return out;
+}
+
 /** All the employeeIds the chart names, for one database read. */
 export function orgEmployeeIds(): string[] {
   const ids = [...ORG_LEADERS, ...ORG_DEPARTMENTS.flatMap((d) => d.members)]
