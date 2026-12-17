@@ -14,6 +14,8 @@ import {
   MailCheck,
   LayoutDashboard,
   Users,
+  BarChart3,
+  Network,
   UserPlus,
   User,
   Clock,
@@ -73,6 +75,7 @@ type NavItem = {
   staffOnly?: true;   // visible only in staff/intern view (hidden for admin + accountant)
   allowAccountant?: true; // exception: a staffOnly item that should ALSO show in accountant view
   trainerAdminOnly?: true; // TRAINER_ADMIN holders only; for admins, in the admin and Trainer Admin views only
+  notUnder?: string[]; // sub-paths that belong to another link, so this one is not highlighted there
   children?: Child[];
 };
 
@@ -88,7 +91,11 @@ type NavGroup = {
 const navigationGroups: NavGroup[] = [
   {
     id: "home",
-    items: [{ name: "Dashboard", href: "/dashboard", icon: LayoutDashboard }],
+    items: [
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard, notUnder: ["/dashboard/analytics"] },
+      // HR Analytics, right after the dashboard, admin only (Alfred, 17 Dec 2026).
+      { name: "HR Analytics", href: "/dashboard/analytics", icon: BarChart3, adminOnly: true as const },
+    ],
   },
   {
     id: "my-stuff",
@@ -103,6 +110,8 @@ const navigationGroups: NavGroup[] = [
     id: "people",
     label: "People",
     items: [
+      // Organisation chart, for everyone (Alfred, 17 Dec 2026; structure in src/lib/org-chart.ts).
+      { name: "Org Chart", href: "/org-chart", icon: Network },
       { name: "Employees", adminName: "Staff", href: "/employees", icon: Users, adminOnly: true as const },
       { name: "Interns", href: "/interns", icon: UserPlus, adminOnly: true as const },
       { name: "Trainers", href: "/trainers", icon: GraduationCap, trainerAdminOnly: true as const },
@@ -223,6 +232,11 @@ const navigationGroups: NavGroup[] = [
 const CLOSED_GROUPS_KEY = "sidebarClosedGroups";
 
 /** The sidebar of the Trainer Admin view. */
+function navItemActive(item: NavItem, pathname: string): boolean {
+  if (item.notUnder?.some((p) => pathname === p || pathname.startsWith(p + "/"))) return false;
+  return pathname === item.href || pathname.startsWith(item.href + "/");
+}
+
 const TRAINER_VIEW_HREFS = ["/dashboard", "/profile", "/trainers", "/sop"];
 
 export function Sidebar({
@@ -346,7 +360,7 @@ export function Sidebar({
             const items = group.items.filter(isVisible);
             if (items.length === 0) return null;
             const open = !group.label || collapsed || !closedGroups.includes(group.id);
-            const holdsActive = items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
+            const holdsActive = items.some((i) => navItemActive(i, pathname));
             return (
               <Fragment key={group.id}>
                 {group.label && !collapsed && (
@@ -421,7 +435,7 @@ function TopLevelNavItem({
     (c) => (!c.adminOnly || isAdmin) && (!c.financeOnly || canSeeFinance) && (!c.internOrAdmin || isAdmin || isInternView),
   );
   const children = visibleChildren && visibleChildren.length > 0 ? visibleChildren : undefined;
-  const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+  const isActive = navItemActive(item, pathname);
   const [manuallyOpen, setManuallyOpen] = useState<boolean | null>(null);
   const expanded = manuallyOpen ?? isActive;
   const label = isAdmin && item.adminName ? item.adminName : item.name;

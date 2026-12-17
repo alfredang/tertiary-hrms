@@ -21,7 +21,7 @@ Follow the user-level skill `admin-dashboard` (~/.claude/skills/admin-dashboard/
     under their own row. For an admin: the admin view only (plus the trainer view), not staff, intern or accountant
     (Alfred, 21 Nov 2026; same rule as the sidebar Trainers link). A holder who is not an admin keeps it.
   - Every tile row uses `kpi-tiles.tsx`; add a role's row there, not a new tile style.
-- `/dashboard/analytics` (`analytics-dashboard.tsx`, loader `src/lib/analytics.ts`, shared `bar-chart.tsx`): 12 months of
+- `/dashboard/analytics` (sidebar "HR Analytics", right after Dashboard, admin view; Alfred, 17 Dec 2026) (`analytics-dashboard.tsx`, loader `src/lib/analytics.ts`, shared `bar-chart.tsx`): 12 months of
   bank revenue / expenses, leave and MC per person, headcount. One filter row drives every chart and tile. Same three
   colour slots, validated on the light and dark cards. Admin gate as `/accounting`. Add new long-range charts here, not
   on `/dashboard`.

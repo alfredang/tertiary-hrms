@@ -25,7 +25,7 @@ export default async function AnalyticsPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/dashboard" className="inline-flex items-center gap-1 text-sm text-gray-400 hover:text-white"><ArrowLeft className="h-4 w-4" /> Dashboard</Link>
-          <h1 className="mt-1 text-2xl font-bold text-white">Analytics</h1>
+          <h1 className="mt-1 text-2xl font-bold text-white">HR Analytics</h1>
           <p className="text-sm text-gray-400">The last 12 months: revenue and expenses, leave and MC, and headcount.</p>
         </div>
         <nav className="flex flex-wrap gap-2 text-xs">
