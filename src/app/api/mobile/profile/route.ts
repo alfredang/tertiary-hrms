@@ -1,3 +1,4 @@
+import { nricFor } from "@/lib/nric";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso, num } from "@/lib/mobile-api";
@@ -29,7 +30,8 @@ export async function GET() {
       department: employee.department?.name ?? null,
       employmentType: employee.employmentType,
       nationality: employee.nationality,
-      nric: employee.nric,
+      // Only an admin sees a full NRIC, their own included (Alfred, 17 Dec 2026).
+      nric: nricFor(ctx.role, employee.nric),
       gender: employee.gender,
       educationLevel: employee.educationLevel,
       dateOfBirth: iso(employee.dateOfBirth),

@@ -148,3 +148,32 @@ describe("staff standing in the Staff list", () => {
     expect(probationPeriodLabel(new Date("2026-10-07T00:00:00Z"), null)).toBe("—");
   });
 });
+
+// Person page Status (Alfred, 17 Dec 2026): Confirmed / Probation / Terminated / Resigned.
+import { statusChoice, statusChoices, statusForChoice } from "@/lib/probation";
+describe("person page status", () => {
+  const staff = { email: "x@tertiaryinfotech.com", isIntern: false, startDate: "2026-10-07", probationStart: "2026-10-07", probationEnd: "2027-01-06" };
+  it("reads Probation while on probation and Confirmed once passed", () => {
+    expect(statusChoice("ACTIVE", { ...staff, probationStatus: "ON_PROBATION" }, "2026-12-17")).toBe("PROBATION");
+    expect(statusChoice("ACTIVE", { ...staff, probationStatus: "ON_PROBATION" }, "2027-01-20")).toBe("PROBATION");
+    expect(statusChoice("ACTIVE", { ...staff, probationStatus: "PASSED" }, "2026-12-17")).toBe("CONFIRMED");
+  });
+  it("shows Terminated and Resigned as they are, Active for interns, Confirmed for the directors", () => {
+    expect(statusChoice("TERMINATED", staff)).toBe("TERMINATED");
+    expect(statusChoice("RESIGNED", staff)).toBe("RESIGNED");
+    expect(statusChoice("ACTIVE", { ...staff, isIntern: true })).toBe("ACTIVE");
+    expect(statusChoice("ACTIVE", { email: "angch@tertiaryinfotech.com" })).toBe("CONFIRMED");
+  });
+  it("offers Probation only where probation applies", () => {
+    expect(statusChoices("CONFIRMED", staff)).toEqual(["CONFIRMED", "PROBATION", "TERMINATED", "RESIGNED"]);
+    expect(statusChoices("CONFIRMED", { email: "tansc@tertiaryinfotech.com" })).toEqual(["CONFIRMED", "TERMINATED", "RESIGNED"]);
+    expect(statusChoices("ACTIVE", { isIntern: true })).toEqual(["ACTIVE", "TERMINATED", "RESIGNED"]);
+    expect(statusChoices("INACTIVE", staff)).toContain("INACTIVE");
+  });
+  it("saves Confirmed and Probation as an active account", () => {
+    expect(statusForChoice("CONFIRMED")).toBe("ACTIVE");
+    expect(statusForChoice("PROBATION")).toBe("ACTIVE");
+    expect(statusForChoice("TERMINATED")).toBe("TERMINATED");
+    expect(statusForChoice("RESIGNED")).toBe("RESIGNED");
+  });
+});

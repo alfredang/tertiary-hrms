@@ -33,23 +33,35 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AvatarPlaceholder } from "@/components/ui/avatar-placeholder";
 import { ETHNIC_GROUPS } from "@/lib/demographics";
+import { STATUS_CHOICE_LABEL, statusForChoice, type StatusChoice } from "@/lib/probation";
+import { isMaskedNric } from "@/lib/nric";
 import type {
   Department,
   EducationLevel,
   Employee,
-  EmployeeStatus,
   EmploymentType,
   Gender,
   Role,
 } from "@prisma/client";
 
-const STATUS_OPTIONS: { value: EmployeeStatus; label: string; className: string }[] = [
-  { value: "ACTIVE",     label: "Active",     className: "bg-green-900 text-green-200 border-green-800" },
-  { value: "ON_LEAVE",   label: "On Leave",   className: "bg-amber-900 text-amber-200 border-amber-800" },
-  { value: "TERMINATED", label: "Terminated", className: "bg-red-900 text-red-200 border-red-800" },
-  { value: "RESIGNED",   label: "Resigned",   className: "bg-gray-900 text-gray-300 border-gray-800" },
-  { value: "INACTIVE",   label: "Inactive",   className: "bg-slate-900 text-slate-200 border-slate-800" },
-];
+// Status (Alfred, 17 Dec 2026): Confirmed and Probation are active accounts; Terminated and Resigned
+// are inactive and cannot sign in. Interns have no probation, so theirs reads Active.
+const STATUS_CLASS: Record<StatusChoice, string> = {
+  CONFIRMED:  "bg-green-900 text-green-200 border-green-800",
+  ACTIVE:     "bg-green-900 text-green-200 border-green-800",
+  PROBATION:  "bg-amber-900 text-amber-200 border-amber-800",
+  TERMINATED: "bg-red-900 text-red-200 border-red-800",
+  RESIGNED:   "bg-gray-900 text-gray-300 border-gray-800",
+  INACTIVE:   "bg-slate-900 text-slate-200 border-slate-800",
+};
+const STATUS_HINT: Partial<Record<StatusChoice, string>> = {
+  CONFIRMED: "Active account",
+  PROBATION: "Active account",
+  ACTIVE: "Active account",
+  TERMINATED: "Inactive: cannot sign in",
+  RESIGNED: "Inactive: cannot sign in",
+  INACTIVE: "Inactive: cannot sign in",
+};
 
 const WORKDAY_OPTIONS: { value: number; short: string; full: string }[] = [
   { value: 1, short: "Mon", full: "Monday" },
@@ -98,6 +110,8 @@ interface Props {
   employee: EmployeeWithRelations;
   departments: Department[];
   canEdit: boolean;
+  /** The Status shown and the choices offered (worked out on the server from the probation record). */
+  status: { current: StatusChoice; choices: StatusChoice[] };
   /** Drawn between the avatar/name header and the detail cards (My Profile puts the work schedule here). */
   afterHeader?: React.ReactNode;
 }
@@ -113,7 +127,7 @@ function hideEmail(email: string): string {
   return email.includes(".noemail@") ? "—" : email;
 }
 
-export function EmployeeDetailEditable({ employee, departments, canEdit, afterHeader }: Props) {
+export function EmployeeDetailEditable({ employee, departments, canEdit, status, afterHeader }: Props) {
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [editing, setEditing] = useState(false);
@@ -138,7 +152,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
     endDate: formatDateValue(employee.endDate),
     employmentType: employee.employmentType,
     workdays: (employee.workdays?.length ? [...employee.workdays] : [1, 2, 3, 4, 5]) as number[],
-    status: employee.status,
+    status: status.current,
     roles: (employee.user?.roles ?? ["STAFF"]) as Role[],
   };
 
@@ -206,7 +220,8 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
           gender: form.gender,
           nationality: form.nationality,
           ethnicGroup: form.ethnicGroup || null,
-          nric: form.nric,
+          // The NRIC reaches non-admins masked; a masked or unchanged value is never sent back.
+          ...(form.nric !== initialForm.nric && !isMaskedNric(form.nric) ? { nric: form.nric } : {}),
           address: form.address,
           educationLevel: form.educationLevel,
           avatarUrl: form.avatarUrl || null,
@@ -217,7 +232,8 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
           endDate: form.endDate || null,
           employmentType: form.employmentType,
           workdays: [...form.workdays].sort((a, b) => a - b),
-          status: form.status,
+          // Confirmed / Probation are both ACTIVE; an unchanged choice keeps the stored status (On Leave).
+          status: form.status === status.current ? employee.status : statusForChoice(form.status),
         },
         roles: form.roles,
       };
@@ -230,6 +246,24 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error || "Save failed");
       }
+      // Probation → Confirmed passes the probation; Confirmed → Probation puts the person back on it.
+      const probationCall =
+        status.current === "PROBATION" && form.status === "CONFIRMED"
+          ? { method: "POST", body: { action: "pass" } }
+          : status.current !== "PROBATION" && form.status === "PROBATION"
+          ? { method: "PATCH", body: { reopen: true } }
+          : null;
+      if (probationCall) {
+        const r = await fetch(`/api/employees/${employee.id}/probation`, {
+          method: probationCall.method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(probationCall.body),
+        });
+        if (!r.ok) {
+          const j = await r.json().catch(() => ({}));
+          throw new Error(j.error || "The details were saved, but the probation could not be changed.");
+        }
+      }
       setEditing(false);
       router.refresh();
     } catch (e: any) {
@@ -239,7 +273,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
     }
   }
 
-  const statusOpt = STATUS_OPTIONS.find((s) => s.value === form.status)!;
+  const statusShown = status.current;
   const displayName = editing ? form.fullName : employee.name;
   const roleLabel = (employee.department?.name ?? "—");
   const userTypeLabel =
@@ -261,7 +295,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                 <AvatarPlaceholder gender={form.gender} />
               </AvatarFallback>
             </Avatar>
-            {employee.status === "ACTIVE" && !editing && (
+            {(statusShown === "CONFIRMED" || statusShown === "PROBATION" || statusShown === "ACTIVE") && !editing && (
               <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-on-color" />
             )}
             {editing && canEdit && (
@@ -297,7 +331,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
             )}
             <p className="text-gray-400 mt-1">{employee.position ?? "—"}</p>
             <div className="flex flex-wrap justify-center sm:justify-start items-center gap-2 mt-2">
-              <Badge className={statusOpt.className}>{statusOpt.label}</Badge>
+              <Badge className={STATUS_CLASS[statusShown]}>{STATUS_CHOICE_LABEL[statusShown]}</Badge>
               <span className="text-sm text-gray-400">ID: {employee.employeeId}</span>
             </div>
           </div>
@@ -362,6 +396,19 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                 />
               ) : (
                 <p className="font-medium text-white">{employee.phone ?? "—"}</p>
+              )}
+            </Field>
+            <Field label="NRIC" icon={<FileText className="h-4 w-4 text-gray-400" />}>
+              {editing ? (
+                <Input
+                  value={form.nric}
+                  onChange={(e) => set("nric", e.target.value)}
+                  disabled={isMaskedNric(initialForm.nric)}
+                  title={isMaskedNric(initialForm.nric) ? "Only an admin can see or change the full NRIC" : undefined}
+                  className="bg-gray-900 border-gray-800 text-white"
+                />
+              ) : (
+                <p className="font-medium text-white">{employee.nric ?? "—"}</p>
               )}
             </Field>
             <Field label="Date of Birth" icon={<Calendar className="h-4 w-4 text-gray-400" />}>
@@ -469,18 +516,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                 </Badge>
               )}
             </Field>
-            <Field label="NRIC" icon={<FileText className="h-4 w-4 text-gray-400" />}>
-              {editing ? (
-                <Input
-                  value={form.nric}
-                  onChange={(e) => set("nric", e.target.value)}
-                  className="bg-gray-900 border-gray-800 text-white"
-                />
-              ) : (
-                <p className="font-medium text-white">{employee.nric ?? "—"}</p>
-              )}
-            </Field>
-            <Field label="Address" icon={<MapPin className="h-4 w-4 text-gray-400" />}>
+            <Field label="Residential Address" icon={<MapPin className="h-4 w-4 text-gray-400" />}>
               {editing ? (
                 <Input
                   value={form.address}
@@ -503,6 +539,27 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <Field label="Status">
+              {editing ? (
+                <Select value={form.status} onValueChange={(v) => set("status", v as StatusChoice)}>
+                  <SelectTrigger className="bg-gray-900 border-gray-800 text-white">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {status.choices.map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {STATUS_CHOICE_LABEL[c]} <span className="text-gray-500">· {STATUS_HINT[c]}</span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <div className="flex items-center gap-2 mt-1">
+                  <Badge className={STATUS_CLASS[statusShown]}>{STATUS_CHOICE_LABEL[statusShown]}</Badge>
+                  <span className="text-xs text-gray-500">{STATUS_HINT[statusShown]}</span>
+                </div>
+              )}
+            </Field>
             <Field label="Job Function" icon={<Building2 className="h-4 w-4 text-gray-400" />}>
               {editing ? (
                 <Select value={form.departmentId} onValueChange={(v) => set("departmentId", v)}>
@@ -519,7 +576,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                 <p className="font-medium text-white">{roleLabel}</p>
               )}
             </Field>
-            <Field label="User Type">
+            <Field label="Job Role">
               {editing ? (
                 <div className="flex flex-wrap gap-2 pt-1">
                   {ALL_ROLES.map((r) => {
@@ -566,35 +623,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                 </div>
               )}
             </Field>
-            <Field label="Start Date" icon={<Calendar className="h-4 w-4 text-gray-400" />}>
-              {editing ? (
-                <Input
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => set("startDate", e.target.value)}
-                  className="bg-gray-900 border-gray-800 text-white"
-                />
-              ) : (
-                <p className="font-medium text-white">
-                  {employee.startDate ? format(new Date(employee.startDate), "PPP") : "—"}
-                </p>
-              )}
-            </Field>
-            <Field label="End Date" icon={<Calendar className="h-4 w-4 text-gray-400" />}>
-              {editing ? (
-                <Input
-                  type="date"
-                  value={form.endDate}
-                  onChange={(e) => set("endDate", e.target.value)}
-                  className="bg-gray-900 border-gray-800 text-white"
-                />
-              ) : (
-                <p className="font-medium text-white">
-                  {employee.endDate ? format(new Date(employee.endDate), "PPP") : "—"}
-                </p>
-              )}
-            </Field>
-            <Field label="Employment" icon={<Briefcase className="h-4 w-4 text-gray-400" />}>
+            <Field label="Employment Type" icon={<Briefcase className="h-4 w-4 text-gray-400" />}>
               {editing ? (
                 <Select
                   value={form.employmentType}
@@ -612,6 +641,34 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
               ) : (
                 <p className="font-medium text-white">
                   {EMPLOYMENT_TYPE_OPTIONS.find((o) => o.value === employee.employmentType)?.label ?? "—"}
+                </p>
+              )}
+            </Field>
+            <Field label="Employment Start Date" icon={<Calendar className="h-4 w-4 text-gray-400" />}>
+              {editing ? (
+                <Input
+                  type="date"
+                  value={form.startDate}
+                  onChange={(e) => set("startDate", e.target.value)}
+                  className="bg-gray-900 border-gray-800 text-white"
+                />
+              ) : (
+                <p className="font-medium text-white">
+                  {employee.startDate ? format(new Date(employee.startDate), "PPP") : "—"}
+                </p>
+              )}
+            </Field>
+            <Field label="Employment End Date" icon={<Calendar className="h-4 w-4 text-gray-400" />}>
+              {editing ? (
+                <Input
+                  type="date"
+                  value={form.endDate}
+                  onChange={(e) => set("endDate", e.target.value)}
+                  className="bg-gray-900 border-gray-800 text-white"
+                />
+              ) : (
+                <p className="font-medium text-white">
+                  {employee.endDate ? format(new Date(employee.endDate), "PPP") : "—"}
                 </p>
               )}
             </Field>
@@ -672,22 +729,6 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, afterHe
                     .join(", ") || "none"}
                 </p>
                 </div>
-              )}
-            </Field>
-            <Field label="Status">
-              {editing ? (
-                <Select value={form.status} onValueChange={(v) => set("status", v as EmployeeStatus)}>
-                  <SelectTrigger className="bg-gray-900 border-gray-800 text-white">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {STATUS_OPTIONS.map((s) => (
-                      <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Badge className={`${statusOpt.className} mt-1`}>{statusOpt.label}</Badge>
               )}
             </Field>
           </CardContent>

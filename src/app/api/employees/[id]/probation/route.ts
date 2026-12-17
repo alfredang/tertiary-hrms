@@ -3,8 +3,8 @@ import * as z from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
-import { ccpJson, decideProbation, PROBATION_SELECT, probationJson, probationPerson } from "@/lib/probation-store";
-import { probationApplies } from "@/lib/probation";
+import { ccpJson, decideProbation, getProbationMonths, PROBATION_SELECT, probationJson, probationPerson } from "@/lib/probation-store";
+import { periodEnd, probationApplies } from "@/lib/probation";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +80,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       return NextResponse.json({ error: "This probation was failed and the account terminated. It cannot be edited." }, { status: 400 });
     }
     const start = input.probationStart ?? keyOf(e.probationStart) ?? keyOf(e.startDate);
-    const end = input.probationEnd ?? keyOf(e.probationEnd);
+    // Put back on probation from the Status field with no dates on file: the default period from the start date.
+    const end = input.probationEnd ?? keyOf(e.probationEnd) ?? (input.reopen && start ? periodEnd(start, await getProbationMonths()) : null);
     if (!start || !end) return NextResponse.json({ error: "Give both a probation start date and an end date." }, { status: 400 });
     if (end < start) return NextResponse.json({ error: "The probation end date must be on or after the start date." }, { status: 400 });
     data.probationStart = toDate(start);

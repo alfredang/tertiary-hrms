@@ -22,7 +22,9 @@ import { latestPaySummaries } from "@/lib/pay-summary";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
 import { AdminNotesCard } from "@/components/employees/admin-notes-card";
 import { JobResponsibilitiesCard } from "@/components/employees/job-responsibilities-card";
-import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
+import { ccpJson, getProbationMonths, probationJson, probationPerson } from "@/lib/probation-store";
+import { statusChoice, statusChoices } from "@/lib/probation";
+import { nricFor } from "@/lib/nric";
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +123,10 @@ export default async function EmployeeDetailPage({
   // Determine role
   const role = isDevAuthSkipped() ? "ADMIN" : (session?.user?.role || "STAFF");
   const isAdmin = role === "ADMIN";
+  // Status: Confirmed / Probation / Terminated / Resigned (Interns: Active), from the probation record.
+  const statusPerson = probationPerson(employee);
+  const currentStatus = statusChoice(employee.status, statusPerson);
+  const personStatus = { current: currentStatus, choices: statusChoices(currentStatus, statusPerson) };
 
   // Admins can edit any record regardless of which view they're in
   const canEdit = isAdmin;
@@ -155,7 +161,12 @@ export default async function EmployeeDetailPage({
           <ResetPasswordButton employeeId={employee.id} employeeName={employee.name} />
         </div>
       )}
-      <EmployeeDetailEditable employee={employee} departments={departments} canEdit={canEdit} />
+      <EmployeeDetailEditable
+        employee={{ ...employee, nric: nricFor(role, employee.nric) }}
+        departments={departments}
+        canEdit={canEdit}
+        status={personStatus}
+      />
 
       {/* What the admins must remember for this person (Alfred, 16 Dec 2026). Admin only. */}
       {isAdmin && <AdminNotesCard employeeId={employee.id} initial={adminNotes} />}

@@ -223,3 +223,39 @@ export function probationPeriodLabel(start: DateLike, end: DateLike): string {
   const b = dayKey(end);
   return a && b ? `${prettyDay(a)} – ${prettyDay(b)}` : "—";
 }
+
+/**
+ * The Status shown and chosen on a person's page (Alfred, 17 Dec 2026): Confirmed, Probation,
+ * Terminated or Resigned. Confirmed and Probation are active accounts (status ACTIVE; which one comes
+ * from the probation record); Terminated and Resigned are inactive and cannot sign in. Interns have no
+ * probation, so theirs reads Active. Inactive is an older status kept for the rows that still hold it.
+ */
+export type StatusChoice = "CONFIRMED" | "PROBATION" | "ACTIVE" | "TERMINATED" | "RESIGNED" | "INACTIVE";
+
+export const STATUS_CHOICE_LABEL: Record<StatusChoice, string> = {
+  CONFIRMED: "Confirmed",
+  PROBATION: "Probation",
+  ACTIVE: "Active",
+  TERMINATED: "Terminated",
+  RESIGNED: "Resigned",
+  INACTIVE: "Inactive",
+};
+
+export function statusChoice(status: string, p: ProbationPerson, today: string = sgtDayKey()): StatusChoice {
+  if (status === "TERMINATED" || status === "RESIGNED" || status === "INACTIVE") return status;
+  if (p.isIntern) return "ACTIVE";
+  return staffStanding(status, probationView(p, today).phase) === "PROBATION" ? "PROBATION" : "CONFIRMED";
+}
+
+/** The choices offered when editing: Probation only where probation applies (staff, not the directors). */
+export function statusChoices(current: StatusChoice, p: ProbationPerson): StatusChoice[] {
+  const working: StatusChoice[] = p.isIntern ? ["ACTIVE"] : probationApplies(p) ? ["CONFIRMED", "PROBATION"] : ["CONFIRMED"];
+  const out: StatusChoice[] = [...working, "TERMINATED", "RESIGNED"];
+  if (!out.includes(current)) out.push(current);
+  return out;
+}
+
+/** The Employee.status a choice is saved as. */
+export function statusForChoice(choice: StatusChoice): "ACTIVE" | "TERMINATED" | "RESIGNED" | "INACTIVE" {
+  return choice === "CONFIRMED" || choice === "PROBATION" ? "ACTIVE" : choice;
+}

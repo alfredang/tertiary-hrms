@@ -1,3 +1,4 @@
+import { nricFor, isMaskedNric } from "@/lib/nric";
 import { disallowedRoles, roleRefusalMessage } from "@/lib/role-policy";
 import { callerCanEditPay } from "@/lib/pay-edit-gate";
 import { PAY_EDIT_REFUSAL } from "@/lib/pay-edit-policy";
@@ -22,6 +23,7 @@ export async function PATCH(
     // A non-privileged user editing their own record may change personal details only —
     // never their roles, salary or employment terms (privilege escalation otherwise).
     let selfEditOnly = false;
+    let callerRole: string | undefined = "ADMIN"; // SKIP_AUTH dev only
     if (!isDevAuthSkipped()) {
       const session = await auth();
       if (!session?.user) {
@@ -37,6 +39,7 @@ export async function PATCH(
         );
       }
       selfEditOnly = !isPrivileged;
+      callerRole = session.user.role;
     }
     const body = await req.json();
 
@@ -53,6 +56,13 @@ export async function PATCH(
     }
 
     const { personalInfo, employmentInfo, salaryInfo, roles } = validation.data;
+    // Only an admin sees, and so changes, a full NRIC (Alfred, 17 Dec 2026). A masked value is never saved.
+    if (personalInfo && personalInfo.nric !== undefined) {
+      if (isMaskedNric(personalInfo.nric)) delete personalInfo.nric;
+      else if (callerRole !== "ADMIN") {
+        return NextResponse.json({ error: "Only an admin can change the NRIC." }, { status: 403 });
+      }
+    }
     // Pay-edit guardrail: only the admins change salary (src/lib/pay-edit-policy.ts).
     if (salaryInfo && !(await callerCanEditPay())) {
       return NextResponse.json({ error: PAY_EDIT_REFUSAL }, { status: 403 });
@@ -128,7 +138,7 @@ export async function PATCH(
           ...restPersonal,
           // Nullable fields: convert "" to null to avoid unique constraint issues
           phone: emptyToUndefined(restPersonal.phone),
-          nric: restPersonal.nric === "" ? null : restPersonal.nric,
+          nric: restPersonal.nric === undefined ? undefined : restPersonal.nric === "" ? null : restPersonal.nric,
           address: emptyToUndefined(restPersonal.address),
           ...(fullName && { name: fullName.toUpperCase() }),
           dateOfBirth: restPersonal.dateOfBirth
@@ -215,7 +225,7 @@ export async function PATCH(
     });
 
     // 6. Return updated employee
-    return NextResponse.json(updated);
+    return NextResponse.json({ ...updated, nric: nricFor(callerRole, updated.nric) });
   } catch (error) {
     console.error("Error updating employee:", error);
     return NextResponse.json(

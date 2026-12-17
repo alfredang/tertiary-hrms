@@ -239,7 +239,8 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                       <SelectItem value="ACTIVE">Active (all current)</SelectItem>
                       <SelectItem value="CONFIRMED">Confirmed</SelectItem>
                       <SelectItem value="PROBATION">Probation</SelectItem>
-                      <SelectItem value="PAST">Resigned / Terminated / Inactive</SelectItem>
+                      <SelectItem value="TERMINATED">Terminated</SelectItem>
+                      <SelectItem value="RESIGNED">Resigned</SelectItem>
                       <SelectItem value="all">Present and past</SelectItem>
                     </>
                   ) : (

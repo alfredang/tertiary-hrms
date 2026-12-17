@@ -6,7 +6,9 @@ import { WorkScheduleCard } from "@/components/profile/work-schedule-card";
 import { ThemeCard } from "@/components/profile/theme-card";
 import { EmployeeDetailEditable } from "@/components/employees/employee-detail-editable";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
-import { ccpJson, getProbationMonths, probationJson } from "@/lib/probation-store";
+import { ccpJson, getProbationMonths, probationJson, probationPerson } from "@/lib/probation-store";
+import { statusChoice, statusChoices } from "@/lib/probation";
+import { nricFor } from "@/lib/nric";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +44,10 @@ export default async function ProfilePage() {
   const employeeWithUser = { ...user.employee, user: { roles: user.roles } };
   // Staff see their own probation period and CCP (read only; the admins edit it on the staff page).
   const probation = probationJson(employeeWithUser);
+  const statusPerson = probationPerson(employeeWithUser);
+  const currentStatus = statusChoice(user.employee.status, statusPerson);
+  // Only an admin sees a full NRIC, their own included (Alfred, 17 Dec 2026).
+  const viewerRole = isDevAuthSkipped() ? "ADMIN" : session?.user?.role;
   const ccp = ccpJson(user.employee);
   const showProbation = (probation.applies && probation.phase !== "NONE") || ccp.ccp;
   const probationMonths = showProbation ? await getProbationMonths() : 0;
@@ -49,9 +55,10 @@ export default async function ProfilePage() {
   return (
     <div className="space-y-6">
       <EmployeeDetailEditable
-        employee={employeeWithUser}
+        employee={{ ...employeeWithUser, nric: nricFor(viewerRole, employeeWithUser.nric) }}
         departments={departments}
         canEdit={true}
+        status={{ current: currentStatus, choices: statusChoices(currentStatus, statusPerson) }}
         afterHeader={
           <WorkScheduleCard
             position={user.employee.position}

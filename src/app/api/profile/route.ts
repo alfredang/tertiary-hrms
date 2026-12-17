@@ -1,3 +1,4 @@
+import { isMaskedNric } from "@/lib/nric";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -65,7 +66,8 @@ export async function PATCH(req: NextRequest) {
     data.dateOfBirth = d.dateOfBirth ? new Date(d.dateOfBirth) : null;
   if (d.gender) data.gender = d.gender;
   if (d.nationality) data.nationality = d.nationality;
-  if (d.nric !== undefined) data.nric = d.nric || null;
+  // A masked NRIC (what non-admins are shown) is never saved over the real one.
+  if (d.nric !== undefined && !isMaskedNric(d.nric)) data.nric = d.nric || null;
   if (d.address !== undefined) data.address = d.address || null;
   if (d.educationLevel) data.educationLevel = d.educationLevel;
 
