@@ -12,7 +12,7 @@ interface Props {
 export function WorkScheduleCard({ position, department, workdays }: Props) {
   const { working, off } = splitWorkWeek(workdays);
   const rows = [
-    { label: "Title", value: position || "—", icon: Briefcase },
+    { label: "Job Title", value: position || "—", icon: Briefcase },
     { label: "Department", value: department || "—", icon: Building2 },
     { label: "Working hours", value: OFFICE_HOURS_LABEL, icon: Clock },
     { label: "Working days", value: working.join(", ") || "None", icon: CalendarCheck },
