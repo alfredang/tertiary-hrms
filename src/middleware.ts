@@ -50,6 +50,7 @@ export async function middleware(req: NextRequest) {
     "/api/public",
     "/api/webhooks",
     "/privacy-policy",
+    "/share/org-chart", // view-only org chart link, checked by its signed token (src/lib/org-chart-share.ts)
     "/myinfo",
     "/api/myinfo/auth",
     "/api/myinfo/callback",

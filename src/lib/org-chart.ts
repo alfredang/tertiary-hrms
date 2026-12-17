@@ -14,6 +14,8 @@ export type OrgDepartmentSpec = {
   name: string;
   /** Tailwind classes, written out in full so the build keeps them. */
   tone: { bar: string; text: string; soft: string; border: string };
+  /** The same colour for the PDF. */
+  rgb: [number, number, number];
   members: OrgMemberSpec[];
 };
 
@@ -28,36 +30,39 @@ export const ORG_LEADERS: OrgPersonSpec[] = [
 export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
   {
     id: "training",
+    rgb: [14, 165, 233],
     name: "Training",
     tone: { bar: "bg-sky-500", text: "text-sky-400", soft: "bg-sky-500/10", border: "border-sky-500/40" },
     members: [
-      person("E0005", "Jyoti Chopra", "Trainer"),
+      person("E0005", "Jyoti Chopra", "Trainer, Curriculum Developer"),
       person("E0010", "Tan Woei Ming", "Trainer"),
       person("E0014", "Ang See Siang", "Trainer"),
     ],
   },
   {
     id: "finance",
+    rgb: [16, 185, 129],
     name: "Finance",
     tone: { bar: "bg-emerald-500", text: "text-emerald-400", soft: "bg-emerald-500/10", border: "border-emerald-500/40" },
     members: [
+      person("E0008", "Sylvia Tan", "Finance Executive"),
       person("E0012", "Nur Zulaikha", "Finance"),
       person("E0011", "Kandasamy Lakshaya", "Finance Executive"),
-      person("E0008", "Sylvia Tan", "Finance Executive"),
-      person("E10001", "Deepa Arumugam", "Finance"),
+      person("E10001", "Deepa Arumugam", "AI Finance"),
       person("E0006", "Jasmine Sho", "Accountant"),
       agent("Orion", "Finance", "OpenClaw", "Hostinger VPS 3"),
     ],
   },
   {
     id: "operation",
+    rgb: [245, 158, 11],
     name: "Operation",
     tone: { bar: "bg-amber-500", text: "text-amber-400", soft: "bg-amber-500/10", border: "border-amber-500/40" },
     members: [
-      person("E10001", "Deepa Arumugam", "Trainer Assignment"),
       person("E10000", "Danny Choy", "AI Operations"),
+      person("E10001", "Deepa Arumugam", "AI Operations"),
       person("I0004", "Femina Jasmin", "AI Engineer"),
-      person("I0002", "Amanda Halim"),
+      person("I0002", "Amanda Halim", "AI Engineer"),
       person("E0009", "Marcus Woon", "IT Support"),
       agent("Kael", "Operation", "OpenClaw", "Hostinger VPS 2"),
       agent("Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"),
@@ -65,6 +70,7 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
   },
   {
     id: "admin",
+    rgb: [139, 92, 246],
     name: "Admin",
     tone: { bar: "bg-violet-500", text: "text-violet-400", soft: "bg-violet-500/10", border: "border-violet-500/40" },
     members: [
@@ -77,9 +83,14 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
   },
   {
     id: "support",
+    rgb: [244, 63, 94],
     name: "Customer Support",
     tone: { bar: "bg-rose-500", text: "text-rose-400", soft: "bg-rose-500/10", border: "border-rose-500/40" },
-    members: [agent("Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2")],
+    members: [
+      person("E10000", "Danny Choy", "AI Customer Support"),
+      person("E10001", "Deepa Arumugam", "AI Customer Support"),
+      agent("Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"),
+    ],
   },
 ];
 
@@ -151,6 +162,7 @@ export function buildOrgChart(employees: OrgEmployee[]): {
       id: d.id,
       name: d.name,
       tone: d.tone,
+      rgb: d.rgb,
       members,
       people: members.filter((m) => m.kind === "person").length,
       agents: members.filter((m) => m.kind === "agent").length,
