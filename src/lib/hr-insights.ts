@@ -1,4 +1,6 @@
 import { prisma } from "@/lib/prisma";
+import { probationView, staffStanding } from "@/lib/probation";
+import { probationPerson } from "@/lib/probation-store";
 import { getPaidBackDaysByEmployee } from "@/lib/npl-payback-store";
 import { prorateLeave } from "@/lib/utils";
 import {
@@ -353,7 +355,11 @@ export async function getMonthlyLeaveSeries(now: Date = new Date()): Promise<Mon
 }
 
 export interface WorkforceSnapshot {
+  /** Active staff (not interns), and of them full time, part time and on probation. */
   staff: number;
+  fullTime: number;
+  partTime: number;
+  probation: number;
   interns: number;
   onLeaveToday: { name: string; employeeCode: string; category: LeaveCategory }[];
 }
@@ -362,15 +368,27 @@ export interface WorkforceSnapshot {
 export async function getWorkforceSnapshot(): Promise<WorkforceSnapshot> {
   const today = sgtToday();
   const [employees, leaves] = await Promise.all([
-    prisma.employee.findMany({ where: { status: "ACTIVE" }, select: { user: { select: { roles: true } } } }),
+    prisma.employee.findMany({
+      where: { status: "ACTIVE" },
+      select: {
+        status: true, email: true, employmentType: true, startDate: true,
+        probationStart: true, probationEnd: true, probationStatus: true,
+        user: { select: { roles: true } },
+      },
+    }),
     prisma.leaveRequest.findMany({
       where: { status: "APPROVED", startDate: { lte: today }, endDate: { gte: today } },
       select: { leaveType: { select: { code: true } }, employee: { select: { name: true, employeeId: true } } },
     }),
   ]);
-  const interns = employees.filter((e) => isInternRoles(e.user?.roles)).length;
+  const staffRows = employees.filter((e) => !isInternRoles(e.user?.roles));
+  const interns = employees.length - staffRows.length;
   return {
-    staff: employees.length - interns,
+    staff: staffRows.length,
+    fullTime: staffRows.filter((e) => e.employmentType === "FULL_TIME").length,
+    partTime: staffRows.filter((e) => e.employmentType === "PART_TIME").length,
+    // Same rule as the Staff list's Probation status (src/lib/probation.ts).
+    probation: staffRows.filter((e) => staffStanding(e.status, probationView(probationPerson(e)).phase) === "PROBATION").length,
     interns,
     onLeaveToday: leaves.map((l) => ({ name: l.employee.name, employeeCode: l.employee.employeeId, category: leaveCategory(l.leaveType.code) })),
   };

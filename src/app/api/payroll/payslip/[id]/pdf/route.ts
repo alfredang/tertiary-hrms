@@ -37,7 +37,8 @@ export async function GET(
 
     // Built from the payslip record on every download, so it is always current. Payslips are
     // only ever viewed and downloaded here, by a signed-in user (Alfred, 26 Nov 2026).
-    const pdfBuffer = await buildPayslipPdfBuffer(payslip.id);
+    // The NRIC on it is in full for an admin only (Alfred, 17 Dec 2026).
+    const pdfBuffer = await buildPayslipPdfBuffer(payslip.id, { fullNric: session.user.role === "ADMIN" });
 
     return new Response(new Uint8Array(pdfBuffer), {
       headers: {

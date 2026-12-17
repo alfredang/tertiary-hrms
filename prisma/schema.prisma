@@ -368,6 +368,8 @@ model Payslip {
   paybackAmount        Decimal       @default(0) @db.Decimal(12, 2)
   /// Where the figures came from: "CPF" (CPF EZPay statement) or "BASE_SALARY" (month-end rule). Null = older or manual.
   source               String?
+  /// When the monthly payslip email (payslip PDF + month summary) went to the person; null = not sent.
+  emailedAt            DateTime?
   employee             Employee      @relation(fields: [employeeId], references: [id])
 
   @@unique([employeeId, payPeriodStart, payPeriodEnd])

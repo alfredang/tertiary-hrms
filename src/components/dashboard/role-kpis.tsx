@@ -32,9 +32,9 @@ export function TrainerKpiRow({ total, aclp, nonAclp, title }: TrainerKpis & { t
     <KpiTiles
       title={title}
       tiles={[
-        { label: "Trainers", value: String(total), sub: "All trainers on record", href: "/trainers?aclp=all", icon: BookUser },
-        { label: "ACLP trainers", value: String(aclp), sub: "Hold the ACLP", href: "/trainers", icon: BadgeCheck },
-        { label: "Non-ACLP trainers", value: String(nonAclp), sub: "No ACLP on record", href: "/trainers?aclp=non", icon: UserRound },
+        { label: "Total Trainers", value: String(total), sub: "All trainers on record", href: "/trainers?aclp=all", icon: BookUser },
+        { label: "Total ACLP Trainers", value: String(aclp), sub: "Hold the ACLP", href: "/trainers", icon: BadgeCheck },
+        { label: "Total Non-ACLP Trainers", value: String(nonAclp), sub: "No ACLP on record", href: "/trainers?aclp=non", icon: UserRound },
       ]}
     />
   );

@@ -60,25 +60,36 @@ export async function sendProbationReviewEmail(e: { id: string; name: string; em
 
   const buttons =
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>` +
-    `<td style="padding-right:10px;"><a href="${link("pass")}" style="display:inline-block;background:#16A34A;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-size:14px;">Pass probation</a></td>` +
-    `<td><a href="${link("fail")}" style="display:inline-block;background:#DC2626;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-size:14px;">Fail probation</a></td>` +
+    `<td style="padding-right:10px;"><a href="${link("pass")}" style="display:inline-block;background:#16A34A;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-size:14px;">Approve: Confirmed</a></td>` +
+    `<td><a href="${link("fail")}" style="display:inline-block;background:#DC2626;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-size:14px;">Reject: Terminated</a></td>` +
     `</tr></table>`;
 
+  // Probation Confirmation workflow (Alfred, 17 Dec 2026): sent 7 days before the end date.
+  const ended = !!e.end && new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10) > e.end;
   const html = shell(
     company,
-    "Probation Ended: Pass or Fail",
-    p(`<strong style="color:#1B3A6B;">${esc(e.name)}</strong>'s probation period has ended. Please pass or fail it.`) +
+    ended ? "Probation Ended: Approve or Reject" : "Probation Review: Approve or Reject",
+    p(
+      ended
+        ? `<strong style="color:#1B3A6B;">${esc(e.name)}</strong>'s probation ended on ${esc(prettyDay(e.end))}. Please review their performance and approve or reject the probation.`
+        : `<strong style="color:#1B3A6B;">${esc(e.name)}</strong>'s probation ends on ${esc(prettyDay(e.end))}. Please review their performance and approve or reject the probation.`,
+    ) +
       rowsTable([
         ["Staff", `${e.name} (${e.employeeId})`],
         ["Probation", `${prettyDay(e.start)} to ${prettyDay(e.end)}`],
       ]) +
       buttons +
-      `<p style="font-size:13px;color:#6B7280;margin:18px 0 0;line-height:1.6;"><strong>Pass</strong> ends the probation: paid annual leave and paid MC apply from then on.<br/>` +
-      `<strong>Fail</strong> terminates the staff account (you are asked to confirm first). Until a director decides, leave and MC stay unpaid.</p>`,
+      `<p style="font-size:13px;color:#6B7280;margin:18px 0 0;line-height:1.6;"><strong>Approve</strong> confirms the staff member (status Confirmed): paid annual leave and paid MC apply from then on.<br/>` +
+      `<strong>Reject</strong> terminates the staff account (status Terminated; you are asked to confirm first). Either way the staff member is told by email. Until a director decides, leave and MC stay unpaid.</p>`,
     `${base}/employees/${e.id}`,
   );
 
-  await sendEmail({ to: ADMIN_EMAIL_TO, cc: [ADMIN_EMAIL_CC], subject: `Probation ended: ${e.name} - pass or fail`, html });
+  await sendEmail({
+    to: ADMIN_EMAIL_TO,
+    cc: [ADMIN_EMAIL_CC],
+    subject: `Probation ${ended ? "ended" : "review"}: ${e.name} - approve or reject`,
+    html,
+  });
 }
 
 export async function sendProbationOutcomeEmail(
@@ -97,11 +108,14 @@ export async function sendProbationOutcomeEmail(
     ["Decided by", decidedBy],
   ]);
 
+  // The staff member is told the outcome either way, Cc the directors (Alfred, 17 Dec 2026).
   if (decision === "PASS") {
     const html = shell(
       company,
-      "Probation Passed",
-      p(`Hi ${esc(e.name)},`) + p("You have passed your probation. Paid annual leave and paid MC apply from today.") + rows,
+      "Probation Passed: Confirmed",
+      p(`Hi ${esc(e.name)},`) +
+        p("Congratulations, you have passed your probation and are now a confirmed staff member. Paid annual leave and paid MC apply from today.") +
+        rows,
       base,
     );
     await sendEmail({ to: e.email, cc: staffAlertCc(e.email), subject: `Probation passed - ${e.name}`, html });
@@ -109,11 +123,12 @@ export async function sendProbationOutcomeEmail(
   }
   const html = shell(
     company,
-    "Probation Failed: Account Terminated",
-    p(`<strong style="color:#1B3A6B;">${esc(e.name)}</strong> has failed probation. The staff account is terminated and can no longer sign in.`) +
+    "Probation Outcome",
+    p(`Hi ${esc(e.name)},`) +
+      p("We regret to inform you that you have not passed your probation. Your employment ends and your HRMS account is closed, so you can no longer sign in.") +
       rows +
-      p("This email went to the directors only. Please inform the staff member yourself."),
+      p("Please contact the directors if you have any questions."),
     base,
   );
-  await sendEmail({ to: ADMIN_EMAIL_TO, cc: [ADMIN_EMAIL_CC], subject: `Probation failed: ${e.name} - account terminated`, html });
+  await sendEmail({ to: e.email, cc: staffAlertCc(e.email), subject: `Probation outcome - ${e.name}`, html });
 }

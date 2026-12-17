@@ -8,6 +8,7 @@ import {
   periodEnd,
   probationApplies,
   probationFilesAsNpl,
+  probationReviewDate,
   probationReviewDue,
   probationView,
   PROBATION_EXEMPT_EMAILS,
@@ -92,10 +93,12 @@ describe("probation status", () => {
     expect(probationFilesAsNpl(undefined)).toBe(false);
   });
 
-  it("asks the directors once the period is over, then again every 7 days", () => {
+  it("asks the directors 7 days before the period ends, then again every 7 days", () => {
     const at = (iso: string) => new Date(iso);
-    expect(probationReviewDue(deepa, at("2027-01-06T01:00:00Z"))).toBe(false); // last day: not yet
-    expect(probationReviewDue(deepa, at("2027-01-07T00:30:00Z"))).toBe(true); // 08:30 SGT the day after
+    expect(probationReviewDue(deepa, at("2026-12-29T00:30:00Z"))).toBe(false); // 8 days before the end: not yet
+    expect(probationReviewDue(deepa, at("2026-12-30T00:30:00Z"))).toBe(true); // 08:30 SGT, 7 days before 6 Jan
+    expect(probationReviewDate("2027-01-06")).toBe("2026-12-30");
+    expect(probationReviewDue(deepa, at("2027-01-07T00:30:00Z"))).toBe(true); // ended, never asked
     expect(probationReviewDue({ ...deepa, probationReviewSentAt: at("2027-01-07T00:30:00Z") }, at("2027-01-10T00:30:00Z"))).toBe(false);
     expect(probationReviewDue({ ...deepa, probationReviewSentAt: at("2027-01-07T00:30:00Z") }, at("2027-01-14T00:30:00Z"))).toBe(true);
     expect(probationReviewDue({ ...deepa, probationStatus: "PASSED" }, at("2027-01-07T00:30:00Z"))).toBe(false);

@@ -159,10 +159,10 @@ export function ProbationCcpCard({ employeeId, employeeName, probation: p0, ccp:
                       <Button size="sm" className="bg-green-600 hover:bg-green-700 text-on-color" disabled={busy !== null}
                         onClick={() => call("pass", "POST", { action: "pass" }, `${employeeName} passed probation`)}>
                         {busy === "pass" && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-                        Pass probation
+                        Approve: Confirmed
                       </Button>
                       <Button size="sm" className="bg-red-600 hover:bg-red-700 text-on-color" disabled={busy !== null} onClick={() => setConfirmFail(true)}>
-                        Fail probation
+                        Reject: Terminated
                       </Button>
                     </>
                   )}
@@ -177,13 +177,13 @@ export function ProbationCcpCard({ employeeId, employeeName, probation: p0, ccp:
               {confirmFail && (
                 <div className="rounded-md border border-red-800 bg-red-950/40 p-3 space-y-2">
                   <p className="text-sm text-red-200 allow-wrap">
-                    Fail {employeeName}&apos;s probation? This terminates the account: they can no longer sign in to the HRMS or the apps.
+                    Reject {employeeName}&apos;s probation? This terminates the account: they can no longer sign in to the HRMS or the apps.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" className="bg-red-600 hover:bg-red-700 text-on-color" disabled={busy !== null}
                       onClick={async () => { await call("fail", "POST", { action: "fail" }, `${employeeName} failed probation: account terminated`); setConfirmFail(false); }}>
                       {busy === "fail" && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-                      Fail and terminate account
+                      Reject and terminate account
                     </Button>
                     <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => setConfirmFail(false)}>Cancel</Button>
                   </div>

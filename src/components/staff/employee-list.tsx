@@ -334,13 +334,19 @@ export function EmployeeList({ employees, departments, isAdmin = true, kind = "s
                     </div>
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    <div className="flex gap-1">
-                      {[...(employee.user.roles ?? [])].sort((a, b) => rolePriority[a] - rolePriority[b]).map((r) => (
-                        <Badge key={r} className={roleColors[r]}>
-                          {roleLabels[r]}
-                        </Badge>
-                      ))}
-                    </div>
+                    {/* Compact (Alfred, 17 Dec 2026): the main role and "+N"; hover shows every role. */}
+                    {(() => {
+                      const roles = [...(employee.user.roles ?? [])].sort((a, b) => rolePriority[a] - rolePriority[b]);
+                      if (roles.length === 0) return <span className="text-gray-500">—</span>;
+                      return (
+                        <div className="flex items-center gap-1 cursor-default" title={roles.map((r) => roleLabels[r]).join(", ")}>
+                          <Badge className={roleColors[roles[0]]}>{roleLabels[roles[0]]}</Badge>
+                          {roles.length > 1 && (
+                            <Badge className="bg-gray-900 text-gray-300 border-gray-800">+{roles.length - 1}</Badge>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   {kind === "staff" && (
                     <td className="px-3 py-2 text-gray-300 whitespace-nowrap">

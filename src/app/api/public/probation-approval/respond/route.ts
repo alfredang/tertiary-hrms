@@ -50,16 +50,16 @@ async function confirmFailPage(token: string | null): Promise<Response> {
   const c = await check(token);
   if ("error" in c) return c.error;
   const html = `<!doctype html>
-<html><head><meta charset="utf-8"><title>Fail probation</title>
+<html><head><meta charset="utf-8"><title>Reject probation</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 </head><body style="margin:0;background:#EEF2F7;font-family:-apple-system,'Segoe UI',Arial,sans-serif;">
 <div style="max-width:560px;margin:6vh auto;padding:0 12px;">
 <div style="background:#FFFFFF;border:1px solid #E4E9F0;border-radius:16px;padding:28px 24px;box-shadow:0 20px 50px -20px rgba(15,23,42,.35);">
-<h1 style="margin:0 0 8px;font-size:22px;color:#DC2626;">Fail ${escapeHtml(c.name)}'s probation?</h1>
+<h1 style="margin:0 0 8px;font-size:22px;color:#DC2626;">Reject ${escapeHtml(c.name)}'s probation?</h1>
 <p style="margin:0 0 20px;color:#475569;font-size:15px;line-height:1.55;">This terminates ${escapeHtml(c.name)}'s staff account. They will no longer be able to sign in to the HRMS or the apps.</p>
 <form method="post" action="/api/public/probation-approval/respond" style="margin:0;">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
-<button type="submit" style="background:#DC2626;color:#ffffff;border:0;padding:12px 24px;border-radius:8px;font-weight:600;font-size:15px;cursor:pointer;">Fail probation and terminate account</button>
+<button type="submit" style="background:#DC2626;color:#ffffff;border:0;padding:12px 24px;border-radius:8px;font-weight:600;font-size:15px;cursor:pointer;">Reject: terminate account</button>
 </form>
 <p style="margin:16px 0 0;color:#64748B;font-size:13px;">To keep the account, close this page. Nothing has changed.</p>
 </div></div></body></html>`;
@@ -80,6 +80,6 @@ async function decide(token: string | null, action: string | null): Promise<Resp
     return approvalResultPage({ tone: "info", title: "Already handled", message: `${c.name}'s probation has just been handled. No further action is required.` });
   }
   return action === "pass"
-    ? approvalResultPage({ tone: "approved", title: "Probation passed", message: `${c.name} has passed probation. Paid annual leave and paid MC apply from today.` })
-    : approvalResultPage({ tone: "declined", title: "Probation failed", message: `${c.name} has failed probation. The staff account is terminated and can no longer sign in.` });
+    ? approvalResultPage({ tone: "approved", title: "Probation approved: Confirmed", message: `${c.name} is now a confirmed staff member. Paid annual leave and paid MC apply from today. They have been emailed.` })
+    : approvalResultPage({ tone: "declined", title: "Probation rejected: Terminated", message: `${c.name}'s probation was rejected. The staff account is terminated and can no longer sign in. They have been emailed.` });
 }

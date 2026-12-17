@@ -41,7 +41,8 @@ async function getAdminDashboard() {
     const monthLabel = now.toLocaleDateString("en-SG", { month: "short", timeZone: "Asia/Singapore" });
     return {
       kpis: {
-        staff: workforce.staff, interns: workforce.interns, onLeaveToday: workforce.onLeaveToday,
+        staff: workforce.staff, fullTime: workforce.fullTime, partTime: workforce.partTime, probation: workforce.probation,
+        interns: workforce.interns, onLeaveToday: workforce.onLeaveToday,
         pendingTotal: pending.leave + pending.mc + pending.timeOff + pending.corrections + pending.expenses + pending.payback,
         alertsTotal: new Set(findings.map((f) => `${f.employeeId}:${f.category}`)).size,
         alertsHigh: findings.filter((f) => f.severity === "high").length,

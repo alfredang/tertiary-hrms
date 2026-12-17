@@ -10,6 +10,8 @@ import { TEMPLATES, TEMPLATE_KEYS } from "@/lib/email-templates/defaults";
 import { useViewMode } from "./view-mode-context";
 import { hasTrainerAdminAccess } from "@/lib/trainer-access-client";
 import {
+  UserCheck,
+  MailCheck,
   LayoutDashboard,
   Users,
   UserPlus,
@@ -172,6 +174,15 @@ const navigationGroups: NavGroup[] = [
     ],
   },
   {
+    // Agentic Workflows (Alfred, 17 Dec 2026): jobs the HRMS runs by itself, each with its own page.
+    id: "workflows",
+    label: "Agentic Workflows",
+    items: [
+      { name: "Probation Confirmation", href: "/workflows/probation-confirmation", icon: UserCheck, adminOnly: true as const },
+      { name: "Monthly Payslip", href: "/workflows/monthly-payslip", icon: MailCheck, adminOnly: true as const },
+    ],
+  },
+  {
     id: "documents",
     label: "Documents",
     items: [{ name: "SOP", href: "/sop", icon: BookOpen }],
@@ -201,6 +212,8 @@ const navigationGroups: NavGroup[] = [
           { name: "Webhooks", href: "/settings/webhooks", icon: Webhook },
           { name: "Payslip Template", href: "/settings/payslip-template", icon: DollarSign },
           { name: "Cron Jobs", href: "/settings/cron-jobs", icon: Clock },
+          // The shared Drive folder "100 HRMS" that holds every HRMS file (Alfred, 17 Dec 2026).
+          { name: "HRMS Drive Folder", href: "https://drive.google.com/drive/folders/1V54yPWcwQoNWzps2Dz_P0wvj5gBHh6rS", icon: FolderOpen, external: true },
         ],
       },
     ],

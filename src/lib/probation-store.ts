@@ -9,6 +9,7 @@ import {
   ccpView,
   DEFAULT_PROBATION_MONTHS,
   dayKey,
+  prettyDay,
   initialProbation,
   probationApplies,
   probationReviewDue,
@@ -217,9 +218,12 @@ export async function sendProbationReviews(now: Date = new Date()): Promise<{ pr
       try {
         await sendProbationReviewEmail({ id: e.id, name: e.name, employeeId: e.employeeId, start: dayKey(e.probationStart), end: dayKey(e.probationEnd) });
         await prisma.employee.update({ where: { id: e.id }, data: { probationReviewSentAt: now } });
+        const ended = sgtDayKey(now) > (dayKey(e.probationEnd) ?? "");
         await notifyApprovers({
-          title: "Probation ended: pass or fail",
-          message: `${e.name}'s probation has ended. Pass or fail it on their staff page.`,
+          title: "Probation review: approve or reject",
+          message: ended
+            ? `${e.name}'s probation has ended. Approve (Confirmed) or reject (Terminated) it on their staff page.`
+            : `${e.name}'s probation ends on ${prettyDay(dayKey(e.probationEnd))}. Review their performance and approve (Confirmed) or reject (Terminated).`,
           type: "PROBATION_REVIEW",
           link: `/employees/${e.id}`,
         });

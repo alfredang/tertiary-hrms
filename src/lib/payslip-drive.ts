@@ -4,6 +4,7 @@ import { getCompanyBranding } from "@/lib/company-settings";
 import { isInternEmployee } from "@/lib/leave-policy";
 import { countWorkingDays } from "@/lib/cpf-calculator";
 import { internPaidDays } from "@/lib/intern-pay";
+import { maskNric } from "@/lib/nric";
 
 function renderPayslipRemarks(template: string | null | undefined, payslip: any): string | null {
   if (!template) return null;
@@ -71,12 +72,17 @@ function internPayLines(p: any) {
   };
 }
 
-export async function buildPayslipPdfBuffer(payslipId: string): Promise<Buffer> {
-  const payslip = await prisma.payslip.findUnique({
+/**
+ * The payslip PDF. The NRIC is masked (S****567D) unless `fullNric` is set, which only the download
+ * route does, for an admin (Alfred, 17 Dec 2026: only an admin sees a full NRIC).
+ */
+export async function buildPayslipPdfBuffer(payslipId: string, opts: { fullNric?: boolean } = {}): Promise<Buffer> {
+  const found = await prisma.payslip.findUnique({
     where: { id: payslipId },
     include: { employee: { include: { department: true, user: { select: { roles: true } } } } },
   });
-  if (!payslip) throw new Error("Payslip not found");
+  if (!found) throw new Error("Payslip not found");
+  const payslip = opts.fullNric ? found : { ...found, employee: { ...found.employee, nric: maskNric(found.employee.nric) } };
   const intern = isInternEmployee({ employmentType: payslip.employee.employmentType, roles: payslip.employee.user?.roles });
   const company = await getCompanyBranding();
   const settings = await prisma.companySettings.findUnique({ where: { id: "company_settings" } });

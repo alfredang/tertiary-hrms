@@ -14,7 +14,9 @@ import { InternCompensationCard } from "@/components/employees/intern-compensati
 import { StaffCompensationCard } from "@/components/employees/staff-compensation-card";
 import { ManagersCard } from "@/components/employees/managers-card";
 import { AdminOtLogPanel } from "@/components/employees/admin-ot-log-panel";
-import { ResetPasswordButton } from "@/components/employees/reset-password-button";
+import { LoginDetailsCard } from "@/components/employees/login-details-card";
+import { loginMethods } from "@/lib/login-policy";
+import { isSignInBlocked } from "@/lib/account-status";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { LatestPayslipCard } from "@/components/employees/latest-payslip-card";
 import { PayMonthCard } from "@/components/employees/pay-month-card";
@@ -35,7 +37,7 @@ async function getEmployee(id: string) {
   const employee = await prisma.employee.findUnique({
     where: { id },
     include: {
-      user: { select: { roles: true } },
+      user: { select: { roles: true, email: true } },
       department: true,
       salaryInfo: true,
       leaveBalances: {
@@ -156,17 +158,23 @@ export default async function EmployeeDetailPage({
 
   return (
     <div className="space-y-6">
-      {isAdmin && (
-        <div className="flex justify-end">
-          <ResetPasswordButton employeeId={employee.id} employeeName={employee.name} />
-        </div>
-      )}
       <EmployeeDetailEditable
         employee={{ ...employee, nric: nricFor(role, employee.nric) }}
         departments={departments}
         canEdit={canEdit}
         status={personStatus}
       />
+
+      {/* Login Details (Alfred, 17 Dec 2026): how this person signs in, and Reset Password. Admin only. */}
+      {isAdmin && (
+        <LoginDetailsCard
+          employeeId={employee.id}
+          employeeName={employee.name}
+          email={employee.user?.email ?? employee.email}
+          methods={loginMethods(employee.user?.email ?? employee.email, employee.employmentType)}
+          signInBlocked={isSignInBlocked(employee.status)}
+        />
+      )}
 
       {/* What the admins must remember for this person (Alfred, 16 Dec 2026). Admin only. */}
       {isAdmin && <AdminNotesCard employeeId={employee.id} initial={adminNotes} />}

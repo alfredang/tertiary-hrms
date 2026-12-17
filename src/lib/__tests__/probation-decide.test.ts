@@ -92,12 +92,13 @@ describe("decideProbation", () => {
 });
 
 describe("sendProbationReviews", () => {
-  it("emails the directors only for a probation that has ended, and records when", async () => {
+  it("emails the directors from 7 days before a probation ends, and records when", async () => {
     mockPrisma.employee.findMany.mockResolvedValue([
       staff(), // ends 6 Jan 2027
       staff({ id: "e2", employeeId: "E0100", name: "OLD STAFF", probationEnd: new Date("2026-12-31T00:00:00Z") }),
     ]);
-    const before = await sendProbationReviews(new Date("2027-01-01T00:30:00Z"));
+    // 29 Dec: E0100 ends 31 Dec (due), the other ends 6 Jan (review from 30 Dec, not yet).
+    const before = await sendProbationReviews(new Date("2026-12-29T00:30:00Z"));
     expect(before).toEqual({ probationDue: 1, probationEmailed: 1 });
     expect(emails.review).toHaveBeenCalledTimes(1);
     expect(emails.review).toHaveBeenCalledWith(expect.objectContaining({ id: "e2", end: "2026-12-31" }));

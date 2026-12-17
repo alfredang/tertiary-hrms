@@ -29,3 +29,13 @@ export function isLoginEmailAllowed(email: string | null | undefined, employment
   if (isCompanyEmail(email)) return true;
   return !!employmentType && (PERSONAL_EMAIL_TYPES as readonly string[]).includes(employmentType);
 }
+
+/**
+ * The Login Details card on a person's page (Alfred, 17 Dec 2026): which ways this person can sign in.
+ * Google ("Social Login") lists company accounts only, so it is on for staff with a company address;
+ * the emailed code and the password work for any allowed address. Pure.
+ */
+export function loginMethods(email: string | null | undefined, employmentType: string | null | undefined) {
+  const allowed = isLoginEmailAllowed(email, employmentType);
+  return { allowed, google: allowed && isCompanyEmail(email), emailCode: allowed, password: allowed };
+}

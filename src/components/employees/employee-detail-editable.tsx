@@ -286,17 +286,17 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div className="flex items-center gap-3">
           <div className="relative">
-            <Avatar className="h-16 w-16 sm:h-20 sm:w-20">
+            <Avatar className="h-12 w-12 sm:h-14 sm:w-14">
               {form.avatarUrl ? <AvatarImage src={form.avatarUrl} alt={displayName} /> : null}
               <AvatarFallback className="bg-transparent p-0">
                 <AvatarPlaceholder gender={form.gender} />
               </AvatarFallback>
             </Avatar>
             {(statusShown === "CONFIRMED" || statusShown === "PROBATION" || statusShown === "ACTIVE") && !editing && (
-              <span className="absolute bottom-0 right-0 w-4 h-4 bg-green-500 rounded-full border-2 border-on-color" />
+              <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-on-color" />
             )}
             {editing && canEdit && (
               <>
@@ -319,20 +319,21 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
               </>
             )}
           </div>
-          <div className="text-center sm:text-left">
+          <div className="min-w-0">
             {editing ? (
               <Input
                 value={form.fullName}
                 onChange={(e) => set("fullName", e.target.value.toUpperCase())}
-                className="bg-gray-900 border-gray-800 text-white text-2xl font-bold h-auto py-1"
+                className="bg-gray-900 border-gray-800 text-white text-xl font-bold h-auto py-1"
               />
             ) : (
-              <h1 className="text-2xl sm:text-3xl font-bold text-white">{employee.name}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-white leading-tight">{employee.name}</h1>
             )}
-            <p className="text-gray-400 mt-1">{employee.position ?? "—"}</p>
-            <div className="flex flex-wrap justify-center sm:justify-start items-center gap-2 mt-2">
+            {/* Compact header (Alfred, 17 Dec 2026): status, ID and position on one line. */}
+            <div className="flex flex-wrap items-center gap-2 mt-1">
               <Badge className={STATUS_CLASS[statusShown]}>{STATUS_CHOICE_LABEL[statusShown]}</Badge>
               <span className="text-sm text-gray-400">ID: {employee.employeeId}</span>
+              {employee.position && <span className="text-sm text-gray-400">· {employee.position}</span>}
             </div>
           </div>
         </div>

@@ -168,12 +168,29 @@ export function probationFilesAsNpl(code: string | null | undefined): boolean {
 export const PROBATION_LEAVE_MESSAGE =
   "You are on probation, so there is no paid leave or paid MC yet. This request is filed as No Pay Leave.";
 
-/** Is the Pass / Fail email due? Sent once the period is over, then again every 7 days until decided. */
+/**
+ * Probation Confirmation workflow (Alfred, 17 Dec 2026): the review email (approve = Confirmed,
+ * reject = Terminated) goes to the directors 7 days before the probation ends, then again every 7 days
+ * until one of them decides.
+ */
+export const PROBATION_REVIEW_DAYS_BEFORE = 7;
+
+/** The day the review email first goes out: 7 days before the last day of probation. */
+export function probationReviewDate(end: string | null): string | null {
+  if (!end) return null;
+  return new Date(Date.parse(`${end}T00:00:00Z`) - PROBATION_REVIEW_DAYS_BEFORE * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Is the review email due? From 7 days before the end date, then again every 7 days until decided. */
 export function probationReviewDue(
   p: ProbationPerson & { probationReviewSentAt?: Date | null },
   now: Date = new Date(),
 ): boolean {
-  if (probationView(p, sgtDayKey(now)).phase !== "REVIEW_DUE") return false;
+  const today = sgtDayKey(now);
+  const v = probationView(p, today);
+  if (v.phase !== "REVIEW_DUE" && v.phase !== "ON_PROBATION") return false;
+  const from = probationReviewDate(v.end);
+  if (!from || today < from) return false;
   return !p.probationReviewSentAt || now.getTime() - p.probationReviewSentAt.getTime() >= 7 * 86_400_000;
 }
 
