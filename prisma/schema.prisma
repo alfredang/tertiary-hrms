@@ -1033,3 +1033,83 @@ model BankStatementFile {
   parseError   String?
   parsedAt     DateTime  @default(now())
 }
+
+/// Annual appraisal (Alfred, 26 Dec 2026): one cycle a year. Rules: src/lib/appraisal.ts. The weights, attitude
+/// and initiative criteria and questions are kept on the cycle, so changing them for next year never changes a past appraisal.
+model AppraisalCycle {
+  id          String      @id @default(cuid())
+  year        Int         @unique
+  title       String
+  periodStart DateTime    @db.Date
+  periodEnd   DateTime    @db.Date
+  /// Last day for each step: the manager scores, the staff member signs, the manager signs off.
+  scoreDue    DateTime    @db.Date
+  staffDue    DateTime    @db.Date
+  closeDue    DateTime    @db.Date
+  /// DRAFT (only the admins see it) | OPEN | CLOSED
+  status      String      @default("DRAFT")
+  template    Json
+  createdBy   String
+  createdAt   DateTime    @default(now())
+  launchedAt  DateTime?
+  closedAt    DateTime?
+  appraisals  Appraisal[]
+}
+
+/// One person's appraisal in a cycle. Deliberately no relation on Employee, so no profile or app query can
+/// pick it up by accident. Who sees what: appraisalView() in src/lib/appraisal.ts.
+model Appraisal {
+  id                 String         @id @default(cuid())
+  cycleId            String
+  employeeId         String
+  /// Who appraises (Employee.id): appraiserIdFor() unless an admin chose someone else.
+  reviewerId         String
+  /// As they were when the appraisal started.
+  jobTitle           String?
+  department         String?
+  /// The person's own rubric: one criterion per job responsibility, plus attitude and initiatives. Five described levels each.
+  rubric             Json           @default("[]")
+  /// MANAGER_REVIEW | STAFF_REVIEW | SIGN_OFF | COMPLETED
+  status             String         @default("MANAGER_REVIEW")
+  stageSince         DateTime       @default(now())
+  /// The form was emailed to the appraiser; empty while the cycle is open = send it on the next morning run.
+  formSentAt         DateTime?
+  remindedAt         DateTime?
+  /// The year's goals: next year's goals of the last appraisal.
+  goals              Json           @default("[]")
+  /// The manager's scores and feedback, and the staff member's own. A draft is shown to its author only.
+  review             Json?
+  feedback           Json?
+  jobScore           Decimal?       @db.Decimal(4, 2)
+  attitudeScore      Decimal?       @db.Decimal(4, 2)
+  initiativeScore    Decimal?       @db.Decimal(4, 2)
+  goalScore          Decimal?       @db.Decimal(4, 2)
+  overallScore       Decimal?       @db.Decimal(4, 2)
+  /// Band 1 to 5 of the overall score (out of 10), when the manager signs.
+  rating             Int?
+  /// Signatures: a small PNG data URL, when, and how (SCREEN = on the appraisal page, QR = on a phone).
+  managerSignature   String?
+  managerSignedAt    DateTime?
+  managerSignedVia   String?
+  staffSignature     String?
+  staffSignedAt      DateTime?
+  staffSignedVia     String?
+  /// SHA-256 of what the manager signed: the staff member's signature belongs to exactly this content.
+  contentHash        String?
+  /// The manager's reply when signing off, and the PDF email that follows (To the staff member, Cc the manager).
+  closingNote        String?
+  completedAt        DateTime?
+  pdfEmailedAt       DateTime?
+  /// Directors only, never shown to the person or the manager. A record: it never changes the salary.
+  recommendations    String[]       @default([])
+  recommendationNote String?
+  proposedIncrement  Decimal?       @db.Decimal(10, 2)
+  proposedBonus      Decimal?       @db.Decimal(10, 2)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  cycle              AppraisalCycle @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+
+  @@unique([cycleId, employeeId])
+  @@index([employeeId])
+  @@index([reviewerId])
+}

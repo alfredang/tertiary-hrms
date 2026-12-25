@@ -7,7 +7,7 @@
  */
 import { workflowTitle, type WorkflowId } from "./workflow-list";
 
-export type FlowSystem = "HRMS" | "Schedule" | "Email" | "Director" | "Drive" | "QuickBooks" | "Woods Square";
+export type FlowSystem = "HRMS" | "Schedule" | "Email" | "Director" | "Appraiser" | "Staff" | "Drive" | "QuickBooks" | "Woods Square";
 
 export interface FlowNode {
   kind: "start" | "timer" | "process" | "decision" | "end";
@@ -182,6 +182,27 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
       { kind: "decision", system: "HRMS", title: "Last day passed?", side: { label: "No", title: "The account stays open", lines: ["Interns keep access through their last day"] } },
       { kind: "process", system: "HRMS", title: "Status changes to Inactive", lines: ["They can no longer sign in, on the web or in the apps"] },
       { kind: "end", system: "HRMS", title: "Done", lines: ["The records stay in the HRMS", "The last month is still paid by Month-End Payroll"] },
+    ],
+  },
+  "annual-appraisal": {
+    summary: "Send each appraiser the forms to score, get both signatures, and email the staff member the signed PDF.",
+    updated: "26 Dec 2026",
+    flow: [
+      { kind: "timer", system: "Schedule", title: "First week of January", lines: [
+        "08:30 (Singapore) on the first working day after New Year, and made up until the 7th if a morning is missed",
+        "Last year's appraisal starts by itself, or the one a director prepared under People → Appraisals",
+        "All staff; never interns or the directors",
+      ] },
+      { kind: "process", system: "HRMS", title: "Make each person's rubric", lines: ["One line for each of their job responsibilities, then attitude and initiatives", "Last year's goals are added to the form"] },
+      { kind: "process", system: "Email", title: "Send the forms to the appraisers", lines: ["Dr Alfred Ang: Deepa, Danny, Jyoti and Ang See Siang", "Tan Soik Ching: everyone else", "One email each, with a link to every form, and a notice in the HRMS"] },
+      { kind: "decision", system: "Email", title: "Email sent?", side: { label: "No", title: "Tried again the next morning", issue: true, lines: ["Marked Failed on the Execution tab"] } },
+      { kind: "process", system: "Appraiser", title: "Score and sign", lines: ["Each item from 1 to 10; the HRMS works out the overall score", "Feedback on attitude, initiatives, what to improve, and goals for next year", "Sign on the page, or scan the QR code and sign on a phone"] },
+      { kind: "process", system: "Staff", title: "Review and sign", lines: ["They are emailed that it is ready, Cc the directors", "They read the scores, add their own feedback, and sign in the same way"] },
+      { kind: "timer", system: "Schedule", title: "Reminders", lines: ["Every day at 08:30 (Singapore)", "To whoever it is waiting for: from 3 days before the due date, then every 7 days"] },
+      { kind: "decision", system: "Appraiser", title: "Ready to sign off?", side: { label: "No", title: "Taken back to score again", lines: ["Both signatures are cleared", "The staff member is told, and reviews and signs it again"] } },
+      { kind: "process", system: "Email", title: "Email the signed PDF", lines: ["To the staff member, Cc the appraiser", "The directors' own notes and recommendations are never in it"] },
+      { kind: "decision", system: "Email", title: "PDF sent?", side: { label: "No", title: "Tried again each morning for 14 days", issue: true, lines: ["Or use Send PDF again on the appraisal"] } },
+      { kind: "end", system: "HRMS", title: "Done", lines: ["Kept under My Appraisal and on the person's page, and noted in their Staff History", "No salary changes by itself: that stays on the Compensation card"] },
     ],
   },
   "annual-leave-reset": {

@@ -17,6 +17,8 @@ import {
   INTERN_END_JOB, internEndRun, leaveResetRun, morningNoticesRun, PAYROLL_CRON_JOB, PAYROLL_GENERATE_JOB, payrollRun,
   QUICKBOOKS_JOB, quickbooksRun, RECONCILIATION_JOB, reconciliationFailedRun, reconciliationItem,
 } from "./job-workflow-rule";
+import { appraisalItem, appraisalRun } from "./appraisal-workflow-rule";
+import { datesOf, parties } from "./appraisal-store";
 import { getScheduleConfig } from "./woods-square-schedule";
 import { WOODS_SQUARE_JOB, woodsSquareExecutions, woodsSquareStatus } from "./woods-square-workflow";
 import { isWeekly, runName, schedulesOf, type WorkflowSchedule } from "./workflow-schedules";
@@ -296,6 +298,33 @@ async function inviteExecutions(now: Date): Promise<WorkflowExecution[]> {
   return woodsSquareExecutions(invites, runRows, now);
 }
 
+/** Everyone in a year that has started, and the mornings on which something went out. */
+async function appraisalExecutions(now: Date): Promise<WorkflowExecution[]> {
+  const [runRows, rows] = await Promise.all([
+    runs([ROLLUP_JOB], now, REQUEST_DAYS),
+    prisma.appraisal.findMany({
+      where: { cycle: { status: { not: "DRAFT" }, launchedAt: { gte: daysAgo(now, REQUEST_DAYS) } } },
+      select: { id: true, employeeId: true, reviewerId: true, formSentAt: true, managerSignedAt: true, staffSignedAt: true, completedAt: true, pdfEmailedAt: true, cycle: true },
+    }),
+  ]);
+  const [people, logs] = await Promise.all([
+    parties(rows.flatMap((r) => [r.employeeId, r.reviewerId])),
+    prisma.auditLog.findMany({
+      where: { entity: "Appraisal", entityId: { in: rows.map((r) => r.id) }, action: { in: ["APPRAISAL_REVIEW_EMAIL_SENT", "APPRAISAL_REVIEW_EMAIL_FAILED", "APPRAISAL_PDF_EMAIL_FAILED"] } },
+      select: { entityId: true, action: true, createdAt: true }, orderBy: { createdAt: "asc" },
+    }),
+  ]);
+  const review = new Map(logs.filter((l) => l.action.startsWith("APPRAISAL_REVIEW")).map((l) => [l.entityId, { sent: l.action.endsWith("SENT"), at: l.createdAt }]));
+  const pdfFailed = new Set(logs.filter((l) => l.action === "APPRAISAL_PDF_EMAIL_FAILED").map((l) => l.entityId));
+  return [
+    ...rows.map((r) => appraisalItem({
+      ...r, name: people.get(r.employeeId)?.name ?? "Unknown", manager: people.get(r.reviewerId)?.name ?? "Unknown", title: r.cycle.title, launchedAt: r.cycle.launchedAt,
+      dates: datesOf(r.cycle), closed: r.cycle.status === "CLOSED", reviewEmail: review.get(r.id) ?? null, pdfFailed: pdfFailed.has(r.id),
+    }, now)),
+    ...runRows.map((r) => appraisalRun(r, now)).filter(present),
+  ];
+}
+
 /** Workflows whose whole history is their run log. */
 const RUN_WORKFLOWS: Partial<Record<WorkflowId, { jobs: string[]; rule: (r: RunRow, now: Date) => WorkflowExecution | null; keepDays?: number }>> = {
   "internship-end": { jobs: [INTERN_END_JOB], rule: internEndRun },
@@ -308,6 +337,7 @@ const RUN_WORKFLOWS: Partial<Record<WorkflowId, { jobs: string[]; rule: (r: RunR
 };
 const OWN_LOADER: Partial<Record<WorkflowId, (now: Date) => Promise<WorkflowExecution[]>>> = {
   "probation-confirmation": probationExecutions,
+  "annual-appraisal": appraisalExecutions,
   "monthly-payslip": payslipExecutions,
   "cpf-submission": cpfExecutions,
   "bank-statement-import": importExecutions,

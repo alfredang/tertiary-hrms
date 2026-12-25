@@ -25,6 +25,8 @@ import { latestPaySummaries } from "@/lib/pay-summary";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
 import { AdminNotesCard } from "@/components/employees/admin-notes-card";
 import { StaffHistoryCard } from "@/components/employees/staff-history-card";
+import { AppraisalsCard } from "@/components/employees/appraisals-card";
+import { appraisalsOf } from "@/lib/appraisal-overview";
 import { loadStaffHistory } from "@/lib/staff-history-store";
 import { JobResponsibilitiesCard } from "@/components/employees/job-responsibilities-card";
 import { ccpJson, getProbationMonths, probationJson, probationPerson } from "@/lib/probation-store";
@@ -147,6 +149,9 @@ export default async function EmployeeDetailPage({
   // Staff History (Alfred, 25 Dec 2026): admins only, it holds pay.
   const staffHistory = isAdmin ? ((await loadStaffHistory(employee.id)) ?? []) : [];
 
+  // Annual appraisals (Alfred, 26 Dec 2026): staff only, admins only.
+  const appraisals = isAdmin && employee.employmentType !== "INTERN" ? await appraisalsOf(employee.id) : null;
+
   // This year's leave: calendar-year rows plus an internship pool covering today.
   const leaveProfile = await getLeaveProfile(employee.id);
   const [currentLeaveRows, nplNow] = await Promise.all([
@@ -195,6 +200,8 @@ export default async function EmployeeDetailPage({
         initial={employee.jobResponsibilities ?? []}
         canEdit={isAdmin}
       />
+
+      {appraisals && <AppraisalsCard rows={appraisals} />}
 
       {/* Probation period and status, Pass / Fail for the directors, and the CCP tick (Alfred, 16 Dec 2026). */}
       {isStaffRecord && (

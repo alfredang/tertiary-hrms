@@ -5,6 +5,7 @@
  * (src/lib/cron-jobs.ts, hr-cron-jobs.ts); workflow-schedules.test.ts fails if a time here differs from theirs,
  * or if a chart has a schedule step and no row here (or the reverse).
  */
+import { formsDay } from "./appraisal-forms-day";
 import { sgtDayKey } from "./probation";
 import { workflowCategory, workflowTitle, type WorkflowId } from "./workflow-list";
 
@@ -25,17 +26,22 @@ export interface WorkflowSchedule {
   days?: [number, number];
   /** 1 = January. */
   month?: number;
+  /** Not before this day of the year (the first working day of January). */
+  notBefore?: (year: number) => string;
   /** Only on days worked out from the records (a probation review), given to nextDue(). */
   onDates?: true;
 }
 
 const ROLLUP = "missed-clock-out-rollup";
-const row = (workflow: WorkflowId, r: Omit<WorkflowSchedule, "workflow" | "title" | "id"> & { id?: string }): WorkflowSchedule => ({ id: workflow, workflow, title: workflowTitle(workflow), ...r });
+const row = (workflow: WorkflowId, r: Omit<WorkflowSchedule, "workflow" | "title" | "id"> & { id?: string; title?: string }): WorkflowSchedule => ({ id: workflow, workflow, title: workflowTitle(workflow), ...r });
 
 /** In the order of the sidebar's categories. */
 export const WORKFLOW_SCHEDULES: WorkflowSchedule[] = [
   row("probation-confirmation", { task: "Email the directors to confirm or end the probation", jobId: ROLLUP, time: "08:30", when: "7 days before a probation ends", onDates: true }),
   row("internship-end", { task: "Close the accounts of interns whose internship ended", jobId: "deactivate-expired-interns", time: "00:30", when: "Every day" }),
+  // After New Year's Day, and made up until the 7th (formsWindow() in appraisal-forms-day.ts).
+  row("annual-appraisal", { id: "annual-appraisal-forms", title: "Appraisal Forms", task: "Send the appraisers their forms to score", jobId: ROLLUP, time: "08:30", when: "First week of January", month: 1, days: [2, 7], notBefore: formsDay }),
+  row("annual-appraisal", { id: "annual-appraisal-reminders", title: "Appraisal Reminders", task: "Remind whoever an appraisal is waiting for, and send any PDF still owed", jobId: ROLLUP, time: "08:30", when: "Every day" }),
   row("annual-leave-reset", { task: "Start the new year's annual leave and carry unused days forward", jobId: ROLLUP, time: "08:30", when: "Every day in January", month: 1 }),
   row("month-end-payroll", { task: "Make the payslips for the month just ended", jobId: ROLLUP, time: "08:30", when: "1st to 3rd of the month", days: [1, 3] }),
   row("monthly-payslip", { task: "Email each person their payslip", jobId: ROLLUP, time: "08:30", when: "3rd to 7th of the month", days: [3, 7] }),
@@ -76,6 +82,7 @@ export function nextDue(s: WorkflowSchedule, now: Date = new Date(), dates: stri
     if (s.weekday !== undefined && weekday !== s.weekday) continue;
     if (s.days && (date < s.days[0] || date > s.days[1])) continue;
     if (s.month && day.getUTCMonth() + 1 !== s.month) continue;
+    if (s.notBefore && key < s.notBefore(day.getUTCFullYear())) continue;
     const at = new Date(`${key}T${s.time}:00+08:00`);
     if (at > now) return at.toISOString();
   }

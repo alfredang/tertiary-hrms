@@ -50,6 +50,7 @@ export async function middleware(req: NextRequest) {
     "/api/public",
     "/api/webhooks",
     "/privacy-policy",
+    "/sign/appraisal", // signing an appraisal on a phone, checked by its one-time token (src/lib/appraisal-actions.ts)
     "/share/org-chart", // view-only org chart link, checked by its signed token (src/lib/org-chart-share.ts)
     "/myinfo",
     "/api/myinfo/auth",

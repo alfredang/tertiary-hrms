@@ -12,6 +12,7 @@ export const isRequestWorkflowId = (v: unknown): v is RequestWorkflowId => REQUE
 
 export const WORKFLOW_IDS = [
   "probation-confirmation", "internship-end",
+  "annual-appraisal",
   ...REQUEST_WORKFLOW_IDS, "annual-leave-reset",
   "month-end-payroll", "cpf-submission", "monthly-payslip",
   "bank-statement-import", "bank-reconciliation", "quickbooks-check",
@@ -32,6 +33,11 @@ export const WORKFLOW_CATEGORIES: WorkflowCategory[] = [
     id: "onboarding", label: "Onboarding", items: [
       { id: "probation-confirmation", title: "Probation Confirmation" },
       { id: "internship-end", title: "Internship End" },
+    ],
+  },
+  {
+    id: "performance", label: "Performance", items: [
+      { id: "annual-appraisal", title: "Annual Appraisal" },
     ],
   },
   {

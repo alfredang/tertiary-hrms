@@ -15,11 +15,11 @@ import { prettyDay } from "./probation";
 
 const TOKEN_TTL_DAYS = 14;
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-function shell(company: string, title: string, inner: string, siteUrl: string): string {
+export function shell(company: string, title: string, inner: string, siteUrl: string): string {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#E8ECF3;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;">
@@ -36,7 +36,7 @@ function shell(company: string, title: string, inner: string, siteUrl: string): 
 </div></div></div></body></html>`;
 }
 
-function rowsTable(rows: Array<[string, string]>): string {
+export function rowsTable(rows: Array<[string, string]>): string {
   const body = rows
     .map(([label, value], i) => {
       const border = i < rows.length - 1 ? "border-bottom:1px solid #E5E9F0;" : "";
@@ -46,7 +46,7 @@ function rowsTable(rows: Array<[string, string]>): string {
   return `<table style="width:100%;border-collapse:collapse;border:1px solid #E5E9F0;margin:0 0 22px;" cellpadding="0" cellspacing="0"><tbody>${body}</tbody></table>`;
 }
 
-const p = (text: string) => `<p style="font-size:14.5px;color:#1F2937;margin:0 0 14px;line-height:1.6;">${text}</p>`;
+export const p = (text: string) => `<p style="font-size:14.5px;color:#1F2937;margin:0 0 14px;line-height:1.6;">${text}</p>`;
 
 export async function sendProbationReviewEmail(e: { id: string; name: string; employeeId: string; start: string | null; end: string | null }): Promise<void> {
   const token = generateEndpointToken();

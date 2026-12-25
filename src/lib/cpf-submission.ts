@@ -93,7 +93,7 @@ export async function getClaudeAuthToken(): Promise<string | null> {
   );
 }
 
-function extractJson(text: string): string {
+export function extractJson(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fenced) return fenced[1].trim();
   const start = text.indexOf("{");
@@ -108,7 +108,7 @@ function extractJson(text: string): string {
  * in ANTHROPIC_API_KEY. An empty ANTHROPIC_API_KEY inherited from the host
  * env is dropped so it cannot shadow the real auth.
  */
-function buildAgentEnv(authToken: string | null): Record<string, string> {
+export function buildAgentEnv(authToken: string | null): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (typeof v === "string" && v !== "") env[k] = v;

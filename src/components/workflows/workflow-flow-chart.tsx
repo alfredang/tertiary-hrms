@@ -11,6 +11,8 @@ const SYSTEM_CHIP: Record<FlowSystem, string> = {
   Schedule: "bg-gray-900 text-gray-300",
   Email: "bg-green-900 text-green-200",
   Director: "bg-amber-900 text-amber-200",
+  Appraiser: "bg-amber-900 text-amber-200",
+  Staff: "bg-blue-900 text-blue-200",
   Drive: "bg-gray-900 text-gray-300",
   QuickBooks: "bg-green-900 text-green-200",
   "Woods Square": "bg-teal-900 text-teal-200",

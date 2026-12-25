@@ -59,6 +59,7 @@ import {
   PlugZap,
   ClipboardCheck,
   Cake,
+  Star,
 } from "lucide-react";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -105,6 +106,7 @@ type NavGroup = {
 const WORKFLOW_ICONS: Record<WorkflowId, IconType> = {
   "probation-confirmation": UserCheck,
   "internship-end": UserX,
+  "annual-appraisal": Star,
   "leave-application": CalendarDays,
   "mc-application": Stethoscope,
   "time-off": Timer,
@@ -141,6 +143,8 @@ const navigationGroups: NavGroup[] = [
       { name: "My Profile", href: "/profile", icon: User },
       // Not for accountants or the Trainer Admin view: they have no leave or MC (Alfred, 22 Nov 2026).
       { name: "Calendar", href: "/calendar", icon: Calendar, noAccountant: true as const },
+      // Staff only: interns are not appraised (Alfred, 26 Dec 2026).
+      { name: "My Appraisal", href: "/appraisals", icon: Star, staffOnly: true as const, allowAccountant: true as const, hideForIntern: true as const },
     ],
   },
   {
@@ -151,6 +155,8 @@ const navigationGroups: NavGroup[] = [
       { name: "Org Chart", href: "/org-chart", icon: Network },
       { name: "Employees", adminName: "Staff", href: "/employees", icon: Users, adminOnly: true as const },
       { name: "Interns", href: "/interns", icon: UserPlus, adminOnly: true as const },
+      // Annual appraisals: forms to score, progress and the yearly setup (Alfred, 26 Dec 2026).
+      { name: "Appraisals", href: "/appraisals", icon: Star, adminOnly: true as const },
       { name: "Trainers", href: "/trainers", icon: GraduationCap, trainerAdminOnly: true as const },
       // The AI agents in the workforce, one card each (Alfred, 17 Dec 2026; list in src/lib/org-chart.ts).
       { name: "AI Agents", href: "/ai-agents", icon: Bot, adminOnly: true as const },

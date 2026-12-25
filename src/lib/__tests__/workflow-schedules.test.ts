@@ -48,7 +48,7 @@ describe("one timetable", () => {
     expect(WORKFLOW_CATEGORIES.flatMap((c) => c.items.map((i) => i.id)).sort()).toEqual([...WORKFLOW_IDS].sort());
     for (const id of WORKFLOW_IDS) expect(WORKFLOWS[id].flow.length).toBeGreaterThan(2);
     for (const s of WORKFLOW_SCHEDULES) expect(scheduleCategory(s), s.id).not.toBe("");
-    expect(WORKFLOW_CATEGORIES.map((c) => c.label)).toEqual(["Onboarding", "Applications", "Payroll", "Finance", "Alerts", "Building Access"]);
+    expect(WORKFLOW_CATEGORIES.map((c) => c.label)).toEqual(["Onboarding", "Performance", "Applications", "Payroll", "Finance", "Alerts", "Building Access"]);
   });
 
   it("the pages read the one list", () => {
@@ -62,6 +62,8 @@ describe("one timetable", () => {
 
 it("the sidebar lists every scheduled task, by time of day", () => {
   const rows = schedulesByTime();
+  // Two rows with one title and time look the same there.
+  expect(new Set(rows.map((s) => `${s.title} ${s.time}`)).size).toBe(rows.length);
   expect(rows.map((s) => s.id).sort()).toEqual(WORKFLOW_SCHEDULES.map((s) => s.id).sort());
   expect(rows.map((s) => s.time)).toEqual(rows.map((s) => s.time).sort());
 });
@@ -79,6 +81,8 @@ describe("next due", () => {
     expect(nextDue(find("bank-reconciliation"), now)).toBe("2026-12-28T00:00:00.000Z");
     expect(nextDue(find("annual-leave-reset"), now)).toBe("2027-01-01T00:30:00.000Z");
     expect(nextDue(find("woods-square-invite"), now)).toBe("2027-01-15T04:00:00.000Z");
+    // The first working day after New Year: Monday 4 January 2027.
+    expect(nextDue(find("annual-appraisal-forms"), now)).toBe("2027-01-04T00:30:00.000Z");
   });
   it("says it in words", () => {
     expect(scheduleWords(find("month-end-payroll"))).toBe("1st to 3rd of the month at 08:30");

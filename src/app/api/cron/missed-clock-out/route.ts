@@ -8,6 +8,7 @@ import { januaryAlRollover } from "@/lib/al-rollover";
 import { monthEndPayroll } from "@/lib/payroll-month-end";
 import { monthlyPayslipRollup } from "@/lib/monthly-payslip-email";
 import { sendProbationReviews } from "@/lib/probation-store";
+import { appraisalRollup } from "@/lib/appraisal-store";
 import { getActiveClockInRequired, getMissedPunches } from "@/lib/hr-insights";
 import { addDays } from "@/lib/attendance-policy";
 
@@ -45,6 +46,8 @@ export async function GET(req: NextRequest) {
             // Probation Confirmation workflow: the review email from 7 days before the end date (src/lib/probation-store.ts).
             ...(await sendProbationReviews()),
             ...(await monthEndPayroll().catch((err) => ({ payroll: `failed: ${err instanceof Error ? err.message : String(err)}` }))),
+            // Annual Appraisal workflow: the forms in the first week of January, then reminders and unsent PDFs (src/lib/appraisal-store.ts).
+            ...(await appraisalRollup()),
             // Monthly Payslip workflow: after payroll, the 3rd to the 7th (monthlyPayslipRollup).
             ...(await monthlyPayslipRollup().catch((err) => ({ payslipEmails: `failed: ${err instanceof Error ? err.message : String(err)}` }))),
           }
