@@ -24,6 +24,8 @@ import { PayMonthCard } from "@/components/employees/pay-month-card";
 import { latestPaySummaries } from "@/lib/pay-summary";
 import { ProbationCcpCard } from "@/components/employees/probation-ccp-card";
 import { AdminNotesCard } from "@/components/employees/admin-notes-card";
+import { StaffHistoryCard } from "@/components/employees/staff-history-card";
+import { loadStaffHistory } from "@/lib/staff-history-store";
 import { JobResponsibilitiesCard } from "@/components/employees/job-responsibilities-card";
 import { ccpJson, getProbationMonths, probationJson, probationPerson } from "@/lib/probation-store";
 import { statusChoice, statusChoices } from "@/lib/probation";
@@ -142,6 +144,9 @@ export default async function EmployeeDetailPage({
       }))
     : [];
 
+  // Staff History (Alfred, 25 Dec 2026): admins only, it holds pay.
+  const staffHistory = isAdmin ? ((await loadStaffHistory(employee.id)) ?? []) : [];
+
   // This year's leave: calendar-year rows plus an internship pool covering today.
   const leaveProfile = await getLeaveProfile(employee.id);
   const [currentLeaveRows, nplNow] = await Promise.all([
@@ -179,6 +184,9 @@ export default async function EmployeeDetailPage({
 
       {/* What the admins must remember for this person (Alfred, 16 Dec 2026). Admin only. */}
       {isAdmin && <AdminNotesCard employeeId={employee.id} initial={adminNotes} />}
+
+      {/* Pay raises, job, status and probation changes over time (Alfred, 25 Dec 2026). Admin only. */}
+      {isAdmin && <StaffHistoryCard employeeId={employee.id} intern={employee.employmentType === "INTERN"} initial={staffHistory} />}
 
       {/* The person's job functions as bullet points; an admin edits them (Alfred, 17 Dec 2026). */}
       <JobResponsibilitiesCard

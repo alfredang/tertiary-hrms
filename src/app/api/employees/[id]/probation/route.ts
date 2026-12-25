@@ -4,7 +4,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { ccpJson, decideProbation, getProbationMonths, PROBATION_SELECT, probationJson, probationPerson } from "@/lib/probation-store";
-import { periodEnd, probationApplies } from "@/lib/probation";
+import { periodEnd, prettyDay, probationApplies } from "@/lib/probation";
+import { recordStaffHistory } from "@/lib/staff-history-store";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +123,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       },
     }),
   ]);
+  if (data.probationStatus === "ON_PROBATION") {
+    const until = prettyDay(keyOf(data.probationEnd as Date));
+    await recordStaffHistory(id, [{ type: "PROBATION", title: "Put on probation", detail: `Until ${until}` }], who.name);
+  }
   return NextResponse.json(await payload(id));
 }
 

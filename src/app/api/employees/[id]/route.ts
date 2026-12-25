@@ -1,6 +1,8 @@
 import { nricFor, isMaskedNric } from "@/lib/nric";
 import { disallowedRoles, roleRefusalMessage } from "@/lib/role-policy";
-import { callerCanEditPay } from "@/lib/pay-edit-gate";
+import { callerCanEditPay, callerName } from "@/lib/pay-edit-gate";
+import { jobChanges, payChanges } from "@/lib/staff-history";
+import { recordStaffHistory } from "@/lib/staff-history-store";
 import { PAY_EDIT_REFUSAL } from "@/lib/pay-edit-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -77,7 +79,7 @@ export async function PATCH(
     // 4. Check employee exists
     const employee = await prisma.employee.findUnique({
       where: { id },
-      include: { salaryInfo: true, user: true },
+      include: { salaryInfo: true, user: true, department: true },
     });
 
     if (!employee) {
@@ -224,6 +226,18 @@ export async function PATCH(
       return updatedEmployee;
     });
 
+    // Staff History (Alfred, 25 Dec 2026): pay, status and job changes are kept with today's date.
+    const history = [
+      ...(employmentInfo
+        ? jobChanges(
+            { status: employee.status, position: employee.position, employmentType: employee.employmentType, department: employee.department?.name },
+            { status: updated.status, position: updated.position, employmentType: updated.employmentType, department: updated.department?.name },
+          )
+        : []),
+      ...(salaryInfo ? payChanges(employee.salaryInfo, salaryInfo, updated.employmentType === "INTERN") : []),
+    ];
+    if (history.length > 0) await recordStaffHistory(id, history, await callerName());
+
     // 6. Return updated employee
     return NextResponse.json({ ...updated, nric: nricFor(callerRole, updated.nric) });
   } catch (error) {
@@ -286,6 +300,7 @@ export async function DELETE(
         where: { OR: [{ employeeId: id }, { approverId: id }] },
       });
       await tx.payslip.deleteMany({ where: { employeeId: id } });
+      await tx.staffHistory.deleteMany({ where: { employeeId: id } });
       await tx.employee.updateMany({
         where: { managerId: id },
         data: { managerId: null },

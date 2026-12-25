@@ -15,6 +15,13 @@ export async function requirePayEditor(): Promise<NextResponse | null> {
   return null;
 }
 
+/** Who is making the change, for the record (Staff History). */
+export async function callerName(): Promise<string> {
+  if (isDevAuthSkipped()) return "Admin";
+  const session = await auth();
+  return session?.user?.name || session?.user?.email || "Admin";
+}
+
 /** For a route where pay is only part of the change (employee create/edit): may this caller change pay? */
 export async function callerCanEditPay(): Promise<boolean> {
   if (isDevAuthSkipped()) return true;

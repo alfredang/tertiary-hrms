@@ -21,6 +21,8 @@ import {
 import { sendProbationOutcomeEmail, sendProbationReviewEmail } from "./probation-email";
 import { notifyApprovers } from "./admin-alerts";
 import { isDemoEmail } from "./demo-guard";
+import { probationChange } from "./staff-history";
+import { recordStaffHistory } from "./staff-history-store";
 
 export const PROBATION_SELECT = {
   id: true,
@@ -189,6 +191,7 @@ export async function decideProbation(employeeId: string, decision: ProbationDec
     return true;
   });
   if (!claimed) return { ok: false, reason: "NOT_ON_PROBATION", name: e.name };
+  await recordStaffHistory(employeeId, [probationChange(decision)], by.name);
 
   try {
     if (decision === "PASS" && e.userId && !isDemoEmail(e.email)) {

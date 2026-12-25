@@ -998,6 +998,29 @@ model EmployeeNote {
   @@index([employeeId, createdAt])
 }
 
+/// Staff History (Alfred, 25 Dec 2026): pay raises, job, status and probation changes of a person, by
+/// the date they took effect. Admin only: it holds pay. Deliberately not a relation on Employee, so no
+/// profile or app query can pick it up by accident. Rules: src/lib/staff-history.ts.
+model StaffHistory {
+  id         String   @id @default(cuid())
+  employeeId String
+  /// The day the change took effect, not the day it was typed in (that is createdAt).
+  date       DateTime @db.Date
+  /// PAY | JOB | STATUS | PROBATION | OTHER
+  type       String
+  title      String
+  detail     String?
+  /// PAY only: the monthly amount before and after.
+  amountFrom Decimal? @db.Decimal(10, 2)
+  amountTo   Decimal? @db.Decimal(10, 2)
+  /// AUTO = recorded by the system when the change was saved; MANUAL = added by an admin.
+  source     String   @default("MANUAL")
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  @@index([employeeId, date])
+}
+
 /// The dates a bank statement file in the Drive folder covers (Alfred, 17 Dec 2026), worked out
 /// once from the file itself and kept, so the Bank Statements page does not re-read every file.
 model BankStatementFile {

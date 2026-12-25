@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePayEditor } from "@/lib/pay-edit-gate";
+import { callerName, requirePayEditor } from "@/lib/pay-edit-gate";
 import { prisma } from "@/lib/prisma";
 import { refreshBaseSalaryPayslip } from "@/lib/payroll-month-end";
+import { payChanges } from "@/lib/staff-history";
+import { recordStaffHistory } from "@/lib/staff-history-store";
 
 export async function PUT(
   req: NextRequest,
@@ -54,6 +56,8 @@ export async function PUT(
       cpfEmployerRate: 0,
     },
   });
+
+  await recordStaffHistory(id, payChanges(employee.salaryInfo, { allowances: allowance }, true), await callerName());
 
   // Payslip rule (Alfred, 26 Nov 2026; src/lib/payroll-month-end.ts): a salary change re-works the
   // current month's payslip only if it was made from base salary (with leave, paybacks and, for
