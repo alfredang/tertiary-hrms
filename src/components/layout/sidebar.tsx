@@ -331,9 +331,9 @@ export function Sidebar({
   };
 
   return (
-    <div className={cn("flex grow flex-col gap-y-5 pt-4", collapsed ? "px-2" : "px-6")}>
+    <div className={cn("flex grow flex-col gap-y-3 pt-3", collapsed ? "px-2" : "px-6")}>
       {/* Logo + collapse toggle */}
-      <div className={cn("flex h-16 shrink-0 items-center", collapsed ? "flex-col gap-2" : "gap-3")}>
+      <div className={cn("flex h-14 shrink-0 items-center", collapsed ? "flex-col gap-2" : "gap-3")}>
         <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center overflow-hidden shrink-0">
           {companyLogo ? (
             <Image src={companyLogo} alt="Logo" width={40} height={40} className="object-contain" unoptimized />
@@ -358,7 +358,7 @@ export function Sidebar({
 
       {/* Navigation */}
       <nav className="flex flex-1 flex-col">
-        <ul role="list" className="flex flex-1 flex-col gap-y-1">
+        <ul role="list" className="flex flex-1 flex-col gap-y-0.5">
           {navigationGroups.map((group, groupIndex) => {
             const items = group.items.filter(isVisible);
             if (items.length === 0) return null;
@@ -367,13 +367,13 @@ export function Sidebar({
             return (
               <Fragment key={group.id}>
                 {group.label && !collapsed && (
-                  <li className="mt-3">
+                  <li className="mt-2">
                     <button
                       type="button"
                       onClick={() => toggleGroup(group.id)}
                       aria-expanded={open}
                       className={cn(
-                        "flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition-colors hover:text-gray-200",
+                        "flex w-full items-center justify-between rounded-md px-3 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors hover:text-gray-200",
                         // A folded section that holds the current page keeps a visible cue.
                         !open && holdsActive ? "text-primary" : "text-gray-500",
                       )}
@@ -459,7 +459,8 @@ function TopLevelNavItem({
           href={item.href}
           title={collapsed ? label : undefined}
           className={cn(
-            "flex items-center gap-x-3 flex-1 min-w-0 py-3",
+            // Compact on desktop; taller in the phone drawer, where rows are tapped.
+            "flex items-center gap-x-3 flex-1 min-w-0 py-2.5 lg:py-1.5",
             collapsed ? "justify-center px-2" : "px-3",
           )}
         >
@@ -482,7 +483,7 @@ function TopLevelNavItem({
             }}
             aria-label={expanded ? `Collapse ${label}` : `Expand ${label}`}
             aria-expanded={expanded}
-            className="px-2.5 py-3 rounded-md hover:bg-gray-700/60 transition-colors shrink-0"
+            className="px-2.5 py-2.5 lg:py-1.5 rounded-md hover:bg-gray-700/60 transition-colors shrink-0"
           >
             {expanded ? (
               <ChevronDown className="h-4 w-4 opacity-70" />
@@ -494,7 +495,7 @@ function TopLevelNavItem({
       </div>
 
       {!collapsed && expanded && children && (
-        <ul className="mt-1 ml-4 border-l border-gray-800 pl-3 space-y-1">
+        <ul className="mt-0.5 ml-4 border-l border-gray-800 pl-3 space-y-0.5">
           {children.map((child) => (
             <NestedChildRow key={child.href} child={child} pathname={pathname} />
           ))}
@@ -543,7 +544,7 @@ function NestedChildRow({
             href={child.href}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-x-3 flex-1 px-3 py-2 min-w-0"
+            className="flex items-center gap-x-3 flex-1 px-3 py-2 lg:py-1 min-w-0"
           >
             {child.icon && (
               <child.icon className="h-4 w-4 shrink-0 text-gray-500 group-hover:text-gray-200" />
@@ -551,7 +552,7 @@ function NestedChildRow({
             <span className="flex-1 truncate">{child.name}</span>
           </a>
         ) : (
-          <Link href={child.href} className="flex items-center gap-x-3 flex-1 px-3 py-2 min-w-0">
+          <Link href={child.href} className="flex items-center gap-x-3 flex-1 px-3 py-2 lg:py-1 min-w-0">
             {child.icon && (
               <child.icon
                 className={cn(
@@ -573,7 +574,7 @@ function NestedChildRow({
             }}
             aria-label={expanded ? "Collapse submenu" : "Expand submenu"}
             aria-expanded={expanded}
-            className="px-2 py-2 rounded-md hover:bg-gray-700/60 transition-colors shrink-0"
+            className="px-2 py-2 lg:py-1 rounded-md hover:bg-gray-700/60 transition-colors shrink-0"
           >
             {expanded ? (
               <ChevronDown className="h-3.5 w-3.5 opacity-70" />
@@ -585,7 +586,7 @@ function NestedChildRow({
       </div>
 
       {grandchildren && expanded && (
-        <ul className="mt-1 ml-3 border-l border-gray-800 pl-3 space-y-0.5">
+        <ul className="mt-0.5 ml-3 border-l border-gray-800 pl-3 space-y-0.5">
           {grandchildren.map((g) => {
             const gActive = pathname === g.href;
             return (
@@ -593,7 +594,7 @@ function NestedChildRow({
                 <Link
                   href={g.href}
                   className={cn(
-                    "block rounded-md px-3 py-1.5 text-xs transition-all",
+                    "block rounded-md px-3 py-1.5 lg:py-1 text-xs transition-all",
                     gActive
                       ? "bg-primary/80 text-on-color"
                       : "text-gray-400 hover:bg-gray-800 hover:text-gray-100",
