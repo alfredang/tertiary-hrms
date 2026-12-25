@@ -1,4 +1,4 @@
-// Reads a CPF EZPay "Confirm Employee Details" PDF without any AI login (Alfred, 25 Dec 2026: the
+// Reads a CPF EZPay "Confirm Employee Details" (or "View Employer Submission") PDF without any AI login (Alfred, 25 Dec 2026: the
 // upload kept failing because the stored Claude token had been revoked). The statement is a text PDF
 // with a fixed layout, so the rows are read by rule and then proved against the statement's own
 // figures: running S/N, employer + employee CPF = CPF to be paid on every row, and every column
@@ -18,7 +18,7 @@ const COLUMNS = ["cpfToBePaid", "sdlToBePaid", "employerCpf", "employeeCpf", "or
 
 /** Pure: the statement from its extracted text, or null when it is not a statement that adds up. */
 export function parseCpfStatementText(text: string): CpfSubmission | null {
-  const period = /Contribution Details For\s*:\s*([A-Z]{3})[A-Z]*\s+(\d{4})/i.exec(text);
+  const period = /(?:Contribution Details|Month Paid) For\s*:\s*([A-Z]{3})[A-Z]*\s+(\d{4})/i.exec(text);
   const month = period ? MONTHS.indexOf(period[1].toUpperCase()) + 1 : 0;
   const total = new RegExp(`Total Amount\\s+${SIX_AMOUNTS}`).exec(text);
   if (!period || month === 0 || !total) return null;

@@ -35,6 +35,14 @@ describe("parseCpfStatementText", () => {
     const s = parseCpfStatementText(statement([ROWS[0].replace("JANE TAN", "JANE TAN\nMEI LING"), ROWS[1]]));
     expect(s?.employees[0].name).toBe("JANE TAN MEI LING");
   });
+  it("reads the other CPF printout, View Employer Submission (25 Dec 2026)", () => {
+    const text = statement([ROWS[0].replace("JANE TAN", "JANE\nTAN\n"), ROWS[1]])
+      .replace("CPF EZPay", "View Employer Submission")
+      .replace("Contribution Details For : DEC 2026", "Month Paid For : SEP 2026 Submission Mode : CPF EZPay\nSubmission Date : Sep 26, 2026, 8:03:57 AM Submission Status : Processed\nDeduction Date : 01/10/2026");
+    const s = parseCpfStatementText(text)!;
+    expect(s).toMatchObject({ month: 9, year: 2026, companyName: "EXAMPLE PTE. LTD.", grandTotal: 2186 });
+    expect(s.employees.map((e) => e.name)).toEqual(["JANE TAN", "JOHN LIM"]);
+  });
   it("refuses a statement that does not add up, never guesses", () => {
     expect(parseCpfStatementText(statement([ROWS[0]]))).toBeNull(); // a row is missing
     expect(parseCpfStatementText(statement([ROWS[0].replace("4,500.00", "4,600.00"), ROWS[1]]))).toBeNull(); // wage misread

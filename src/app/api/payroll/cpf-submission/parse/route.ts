@@ -71,13 +71,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const candidates = await prisma.employee.findMany({
-      where: { status: "ACTIVE" },
-      select: { id: true, name: true, nric: true },
-    });
-
     const payPeriodStart = new Date(submission.year, submission.month - 1, 1);
     const payPeriodEnd = new Date(submission.year, submission.month, 0);
+
+    // Also whoever has left since: a past month's statement still pays them for that month.
+    const candidates = await prisma.employee.findMany({
+      where: { OR: [{ status: "ACTIVE" }, { endDate: { gte: payPeriodStart } }] },
+      select: { id: true, name: true, nric: true },
+    });
 
     const existing = await prisma.payslip.findMany({
       where: { payPeriodStart, payPeriodEnd },
