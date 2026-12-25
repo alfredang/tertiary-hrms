@@ -59,11 +59,11 @@ describe("org chart", () => {
   });
 
   it("lists the four AI agents with their department", () => {
-    expect(orgAgents().map((a) => [a.name, a.department, a.platform, a.host])).toEqual([
-      ["Orion", "Finance", "OpenClaw", "Hostinger VPS 3"],
-      ["Kael", "Operation", "OpenClaw", "Hostinger VPS 2"],
-      ["Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"],
-      ["Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"],
+    expect(orgAgents().map((a) => [a.employeeId, a.name, a.department, a.platform, a.host])).toEqual([
+      ["A0003", "Orion", "Finance", "OpenClaw", "Hostinger VPS 3"],
+      ["A0001", "Kael", "Operation", "OpenClaw", "Hostinger VPS 2"],
+      ["A0002", "Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"],
+      ["A0004", "Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"],
     ]);
   });
 });

@@ -6,7 +6,8 @@
  */
 
 export type OrgPersonSpec = { kind: "person"; employeeId: string; name: string; role?: string };
-export type OrgAgentSpec = { kind: "agent"; name: string; role: string; platform: string; host: string };
+/** AI agents have an ID of their own series (A0001…; Alfred, 26 Dec 2026). They are not Employee rows: those feed payroll, leave and headcount. */
+export type OrgAgentSpec = { kind: "agent"; employeeId: string; name: string; role: string; platform: string; host: string };
 export type OrgMemberSpec = OrgPersonSpec | OrgAgentSpec;
 
 export type OrgDepartmentSpec = {
@@ -20,7 +21,7 @@ export type OrgDepartmentSpec = {
 };
 
 const person = (employeeId: string, name: string, role?: string): OrgPersonSpec => ({ kind: "person", employeeId, name, role });
-const agent = (name: string, role: string, platform: string, host: string): OrgAgentSpec => ({ kind: "agent", name, role, platform, host });
+const agent = (employeeId: string, name: string, role: string, platform: string, host: string): OrgAgentSpec => ({ kind: "agent", employeeId, name, role, platform, host });
 
 export const ORG_LEADERS: OrgPersonSpec[] = [
   person("E0001", "Dr. Alfred Ang", "CEO"),
@@ -50,7 +51,7 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
       person("E0011", "Kandasamy Lakshaya", "Finance Executive"),
       person("E10001", "Deepa Arumugam", "AI Finance"),
       person("E0006", "Jasmine Sho", "Accountant"),
-      agent("Orion", "Finance", "OpenClaw", "Hostinger VPS 3"),
+      agent("A0003", "Orion", "Finance", "OpenClaw", "Hostinger VPS 3"),
     ],
   },
   {
@@ -64,8 +65,8 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
       person("E0009", "Marcus Woon", "IT Support"),
       person("I0004", "Femina Jasmin", "AI Engineer"),
       person("I0002", "Amanda Halim", "AI Engineer"),
-      agent("Kael", "Operation", "OpenClaw", "Hostinger VPS 2"),
-      agent("Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"),
+      agent("A0001", "Kael", "Operation", "OpenClaw", "Hostinger VPS 2"),
+      agent("A0002", "Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"),
     ],
   },
   {
@@ -89,7 +90,7 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
     members: [
       person("E10000", "Danny Choy", "AI Customer Support"),
       person("E10001", "Deepa Arumugam", "AI Customer Support"),
-      agent("Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"),
+      agent("A0004", "Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"),
     ],
   },
 ];
@@ -124,6 +125,9 @@ export type OrgAgentView = OrgAgentSpec & {
   department: string;
   tone: OrgDepartmentSpec["tone"];
 };
+
+/** The agent's profile page. */
+export const agentPath = (name: string): string => `/ai-agents/${name.toLowerCase()}`;
 
 /** Every AI agent in the workforce, in chart order, with its department (People → AI Agents). */
 export function orgAgents(): OrgAgentView[] {

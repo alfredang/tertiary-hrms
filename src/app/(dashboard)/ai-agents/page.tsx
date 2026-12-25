@@ -1,16 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Bot, Building2, Cpu, Network, Server } from "lucide-react";
+import { Bot, Building2, IdCard, Cpu, Network, Server } from "lucide-react";
 import { auth } from "@/lib/auth";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { cn, hasAdminAccess } from "@/lib/utils";
-import { orgAgents, type OrgAgentView } from "@/lib/org-chart";
+import { agentProfiles, type AgentProfile } from "@/lib/agent-profiles";
 
 export const dynamic = "force-dynamic";
 
 /**
  * People → AI Agents (Alfred, 17 Dec 2026): one card per AI agent in the workforce, with its
- * department, platform and server. Admin only. The list is the org chart's (src/lib/org-chart.ts).
+ * ID, department, platform and server; a click opens its profile (26 Dec 2026). Admin only. The list is the org chart's (src/lib/org-chart.ts).
  */
 export default async function AiAgentsPage() {
   if (!isDevAuthSkipped()) {
@@ -18,7 +18,7 @@ export default async function AiAgentsPage() {
     if (!session?.user) redirect("/login");
     if (!hasAdminAccess((session.user as { role?: string }).role ?? "STAFF")) redirect("/dashboard");
   }
-  const agents = orgAgents();
+  const agents = agentProfiles();
   const platforms = new Set(agents.map((a) => a.platform)).size;
   const servers = new Set(agents.map((a) => a.host)).size;
 
@@ -43,7 +43,7 @@ export default async function AiAgentsPage() {
         </Link>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         {agents.map((a) => (
           <AgentCard key={a.name} agent={a} />
         ))}
@@ -61,9 +61,9 @@ function Stat({ icon: Icon, label, value }: { icon: React.ComponentType<{ classN
   );
 }
 
-function AgentCard({ agent }: { agent: OrgAgentView }) {
+function AgentCard({ agent }: { agent: AgentProfile }) {
   return (
-    <div className={cn("overflow-hidden rounded-2xl border bg-gray-950 shadow-sm", agent.tone.border)}>
+    <Link href={agent.href} className={cn("block overflow-hidden rounded-2xl border bg-gray-950 shadow-sm transition-colors hover:border-primary/60", agent.tone.border)}>
       <div className={cn("h-1", agent.tone.bar)} />
       <div className="p-4">
         <div className="flex items-center gap-3">
@@ -78,6 +78,7 @@ function AgentCard({ agent }: { agent: OrgAgentView }) {
           </div>
         </div>
         <dl className="mt-4 space-y-2.5 text-sm">
+          <Row icon={IdCard} label="Employee ID">{agent.employeeId}</Row>
           <Row icon={Building2} label="Department">
             <span className={cn("whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold", agent.tone.soft, agent.tone.text)}>{agent.department}</span>
           </Row>
@@ -85,7 +86,7 @@ function AgentCard({ agent }: { agent: OrgAgentView }) {
           <Row icon={Server} label="Server">{agent.host}</Row>
         </dl>
       </div>
-    </div>
+    </Link>
   );
 }
 

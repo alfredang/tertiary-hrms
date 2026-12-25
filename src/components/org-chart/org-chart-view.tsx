@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bot, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { initials, type OrgAgentCard, type OrgDepartmentView, type OrgPersonCard } from "@/lib/org-chart";
+import { agentPath, initials, type OrgAgentCard, type OrgDepartmentView, type OrgPersonCard } from "@/lib/org-chart";
 import type { OrgChart } from "@/lib/org-chart-store";
 
 /**
@@ -107,7 +107,7 @@ function Department({ dept, canOpen, shared }: { dept: OrgDepartmentView; canOpe
         {dept.members.map((m) => (
           <li key={m.key} className="relative">
             <span aria-hidden className="absolute -left-2.5 top-1/2 h-px w-2.5 bg-gray-700" />
-            {m.kind === "agent" ? <AgentCard card={m} shared={shared} /> : <MemberCard card={m} canOpen={canOpen} shared={shared} />}
+            {m.kind === "agent" ? <AgentCard card={m} canOpen={canOpen} shared={shared} /> : <MemberCard card={m} canOpen={canOpen} shared={shared} />}
           </li>
         ))}
       </ul>
@@ -131,9 +131,9 @@ function MemberCard({ card, canOpen, shared }: { card: OrgPersonCard; canOpen: b
   );
 }
 
-function AgentCard({ card, shared }: { card: OrgAgentCard; shared: boolean }) {
+function AgentCard({ card, canOpen, shared }: { card: OrgAgentCard; canOpen: boolean; shared: boolean }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-dashed border-primary/50 bg-primary/5 px-2 py-1.5">
+    <MaybeLink href={agentPath(card.name)} canOpen={canOpen} className="flex items-center gap-2 rounded-lg border border-dashed border-primary/50 bg-primary/5 px-2 py-1.5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
         <Bot className="h-4 w-4" />
       </span>
@@ -148,6 +148,6 @@ function AgentCard({ card, shared }: { card: OrgAgentCard; shared: boolean }) {
           )}
         </p>
       </div>
-    </div>
+    </MaybeLink>
   );
 }

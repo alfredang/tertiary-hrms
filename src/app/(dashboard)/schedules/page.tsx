@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { getWorkflowAdmin } from "@/lib/workflow-access";
+import { AgentJobsTable } from "@/components/ai-agents/agent-jobs-table";
+import { agentProfiles } from "@/lib/agent-profiles";
 import { nextReviewDay } from "@/lib/probation";
 import { PROBATION_SELECT, probationPerson } from "@/lib/probation-store";
 import { formatWhen } from "@/lib/workflow-execution-rule";
@@ -73,6 +75,7 @@ export default async function SchedulesPage() {
         </table>
       </Card>
       <p className="text-xs text-gray-400">Click a workflow to see its history. Several 08:30 tasks run together, so they share the same last run.</p>
+      <AgentJobsTable agents={agentProfiles()} />
     </div>
   );
 }

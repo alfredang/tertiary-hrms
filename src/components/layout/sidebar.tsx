@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { TEMPLATES, TEMPLATE_KEYS } from "@/lib/email-templates/defaults";
 import { useViewMode } from "./view-mode-context";
 import { WORKFLOW_CATEGORIES, type WorkflowId } from "@/lib/workflow-list";
+import { agentProfiles } from "@/lib/agent-profiles";
 import { scheduleHref, schedulesByTime, scheduleWords } from "@/lib/workflow-schedules";
 import { hasTrainerAdminAccess } from "@/lib/trainer-access-client";
 import {
@@ -240,6 +241,13 @@ const navigationGroups: NavGroup[] = [
       ...schedulesByTime().map((s) => ({
         name: s.title, href: scheduleHref(s), icon: CalendarClock, adminOnly: true as const, schedule: { time: s.time, words: scheduleWords(s) },
       })),
+      // The jobs on the AI agents' own servers, one folded sub-heading per agent (src/lib/agent-profiles.ts).
+      ...agentProfiles().flatMap((a) =>
+        a.jobs.map((j) => ({
+          name: j.title, href: `${a.href}#schedules`, icon: Bot, adminOnly: true as const, schedule: { time: j.at, words: j.when },
+          category: { id: `agent-${a.employeeId}`, label: `${a.name} (AI Agent)` },
+        })),
+      ),
     ],
   },
   {
