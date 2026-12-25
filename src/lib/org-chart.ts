@@ -90,7 +90,7 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
     members: [
       person("E10000", "Danny Choy", "AI Customer Support"),
       person("E10001", "Deepa Arumugam", "AI Customer Support"),
-      agent("A0004", "Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"),
+      agent("A0004", "Tael", "Customer Support", "OpenClaw", "Hostinger VPS 1"),
     ],
   },
 ];

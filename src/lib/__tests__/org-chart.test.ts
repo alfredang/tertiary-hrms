@@ -63,7 +63,7 @@ describe("org chart", () => {
       ["A0003", "Orion", "Finance", "OpenClaw", "Hostinger VPS 3"],
       ["A0001", "Kael", "Operation", "OpenClaw", "Hostinger VPS 2"],
       ["A0002", "Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"],
-      ["A0004", "Tael", "Customer Support", "Hermes Agent", "Hostinger VPS 2"],
+      ["A0004", "Tael", "Customer Support", "OpenClaw", "Hostinger VPS 1"],
     ]);
   });
 });
