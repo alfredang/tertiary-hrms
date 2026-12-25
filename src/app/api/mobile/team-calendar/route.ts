@@ -5,6 +5,7 @@ import { isInternRoles } from "@/lib/leave-policy";
 import {
   CALENDAR_CATEGORIES, birthdayEvents, categoryEmoji, holidayTitle, leaveCategory,
 } from "@/lib/calendar-categories";
+import { leaveDisplayName } from "@/lib/calendar-details";
 import { isOffDay } from "@/lib/time-off";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,7 @@ export async function GET(req: Request) {
         endDate: true,
         days: true,
         dayType: true,
+        reason: true,
         employeeId: true,
         employee: {
           select: { id: true, name: true, department: { select: { name: true } }, user: { select: { roles: true } } },
@@ -151,7 +153,7 @@ export async function GET(req: Request) {
       endDate: iso(l.endDate),
       days: Number(l.days),
       halfDay: l.dayType !== "FULL_DAY",
-      leaveType: showType ? (l.leaveType?.name ?? "Leave") : null,
+      leaveType: showType ? (l.leaveType ? leaveDisplayName(l.leaveType, l.reason) : "Leave") : null,
       category: showType ? leaveCategory(l.leaveType) : null,
       isSelf,
       // Approvers can filter the calendar by staff or interns (same control as the web calendar).

@@ -2,6 +2,8 @@
 // show under the title, e.g. the reason given for an MC. Built on the server from the leave or
 // time-off request, so the client only renders label / value pairs.
 
+import { INTERN_MC_REASON_PREFIX } from "@/lib/leave-month-figures";
+
 export type CalendarDetail = { label: string; value: string };
 
 const sgDate = (d: Date) =>
@@ -16,6 +18,24 @@ const clean = (s?: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
 /** "1 day", "0.5 day", "3 days". */
 export function dayCount(days: number): string {
   return `${days} ${days <= 1 ? "day" : "days"}`;
+}
+
+/** What the calendar calls a sick leave with no pay (Alfred, 25 Dec 2026). */
+export const NO_PAY_MC_LABEL = "No Pay MC";
+
+/**
+ * The leave's name on the calendar. An MC of an intern, or of staff on probation, is filed as No Pay
+ * Leave with a reason starting "Sick leave (MC)": it reads "No Pay MC", so it is not taken for
+ * ordinary No Pay Leave. Wording only: type, colour, balance and pay stay No Pay Leave.
+ */
+export function leaveDisplayName(leaveType: { code: string; name: string }, reason?: string | null): string {
+  const noPayMc = leaveType.code.toUpperCase() === "NPL" && (reason ?? "").trim().startsWith(INTERN_MC_REASON_PREFIX);
+  return noPayMc ? NO_PAY_MC_LABEL : leaveType.name;
+}
+
+/** A stored leave title ("NAME - No Pay Leave") with the leave's name as the calendar shows it. */
+export function leaveEventTitle(title: string, typeName: string, displayName: string): string {
+  return typeName !== displayName && title.endsWith(typeName) ? title.slice(0, -typeName.length) + displayName : title;
 }
 
 export function leaveDetails(r: {

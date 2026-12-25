@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayCount, leaveDetails, timeOffDetails } from "@/lib/calendar-details";
+import { dayCount, leaveDetails, leaveDisplayName, leaveEventTitle, timeOffDetails } from "@/lib/calendar-details";
 
 const at = (d: string) => new Date(`${d}T00:00:00+08:00`);
 
@@ -62,5 +62,21 @@ describe("leaveDetails with a payback", () => {
       paybacks: [{ nplDate: new Date("2026-11-02T00:00:00Z"), workDate: new Date("2026-11-07T00:00:00Z"), days: 1 }],
     });
     expect(lines.at(-1)).toEqual({ label: "Paid back", value: "2 Nov 2026: worked Sat, 7 Nov 2026" });
+  });
+});
+
+describe("No Pay MC (Alfred, 25 Dec 2026)", () => {
+  const npl = { code: "NPL", name: "No Pay Leave" };
+  it("names a sick leave with no pay No Pay MC, and leaves other leave alone", () => {
+    expect(leaveDisplayName(npl, "Sick leave (MC)")).toBe("No Pay MC");
+    expect(leaveDisplayName(npl, "Sick leave (MC) — Flu")).toBe("No Pay MC");
+    expect(leaveDisplayName(npl, null)).toBe("No Pay Leave");
+    expect(leaveDisplayName(npl, "Annual Leave (on probation)")).toBe("No Pay Leave");
+    expect(leaveDisplayName({ code: "MC", name: "Medical Leave" }, "Sick leave (MC)")).toBe("Medical Leave");
+  });
+  it("changes only the leave name at the end of the stored title", () => {
+    expect(leaveEventTitle("JANE TAN - No Pay Leave", "No Pay Leave", "No Pay MC")).toBe("JANE TAN - No Pay MC");
+    expect(leaveEventTitle("JANE TAN — No Pay Leave", "No Pay Leave", "No Pay MC")).toBe("JANE TAN — No Pay MC");
+    expect(leaveEventTitle("JANE TAN - No Pay Leave", "No Pay Leave", "No Pay Leave")).toBe("JANE TAN - No Pay Leave");
   });
 });

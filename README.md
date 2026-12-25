@@ -270,6 +270,7 @@ Earlier additions (May 2026):
 ### Calendar
 - **Personal planner** — each user's events are fully private (admins cannot see other employees' events)
 - Full calendar month view in the Planner app layout: weeks starting Monday, adjacent-month days greyed, tinted event chips with "+N", today circled, and an agenda for the selected day below the grid
+- **No Pay MC** (25 Dec 2026) — an MC with no pay (interns, and staff on probation) is filed as No Pay Leave with a reason starting "Sick leave (MC)"; the calendar (month, day and the apps) calls it **No Pay MC** instead of No Pay Leave (`leaveDisplayName()` in `src/lib/calendar-details.ts`). Wording only: balance, colour and pay are unchanged
 - **One colour per activity**, defined once in `src/lib/calendar-categories.ts`: Public Holiday, Annual Leave, Medical Leave, No Pay Leave, Other Leave, Time Off, Meeting, Training and Company Event. Approved time off and intern Off Days appear on the calendar too, and the person filter covers both leave and time off
 - **Every Singapore public holiday** shown (the seeded `PublicHoliday` list plus admin-added holiday events), each holiday cell on a light grey background; the day page shows a public-holiday banner. The native apps get the same list from `/api/mobile/team-calendar`.
 - Approved leave/MC automatically synced as calendar events

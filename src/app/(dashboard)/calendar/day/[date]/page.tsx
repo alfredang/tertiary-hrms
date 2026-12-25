@@ -12,6 +12,7 @@ import { CalendarEventCard } from "@/components/calendar/calendar-event-card";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 
 import { holidayTitle } from "@/lib/calendar-categories";
+import { leaveDisplayName } from "@/lib/calendar-details";
 
 export const dynamic = "force-dynamic";
 
@@ -259,7 +260,7 @@ export default async function CalendarDayPage({
                       {request.employee.name}
                     </span>
                     <Badge className="bg-amber-500/20 text-amber-400 border-amber-500/30">
-                      {request.leaveType.name}
+                      {leaveDisplayName(request.leaveType, request.reason)}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-gray-400">
