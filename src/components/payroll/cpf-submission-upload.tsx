@@ -186,7 +186,8 @@ export function CpfSubmissionUpload({ onProcessed }: { onProcessed?: () => void 
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm text-gray-400">
-          Upload the CPF EZPay <span className="font-medium">Confirm Employee Details</span> PDF.
+          Upload the CPF EZPay <span className="font-medium">Confirm Employee Details</span> PDF, or{" "}
+          <span className="font-medium">View Employer Submission</span> for a past month.
           The PDF is first archived to the shared CPF Drive folder, then payroll for the
           statement&apos;s month is created or updated automatically — wages and CPF are taken
           straight from what was filed with the CPF Board.

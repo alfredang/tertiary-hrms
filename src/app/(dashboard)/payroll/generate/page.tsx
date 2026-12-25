@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,8 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { CpfSubmissionUpload } from "@/components/payroll/cpf-submission-upload";
-import { CpfSubmissionHistory } from "@/components/payroll/cpf-submission-history";
+import { PayrollCpfReconciliation } from "@/components/payroll/payroll-cpf-recon";
 import { DollarSign, Loader2, Upload, FileSpreadsheet, X } from "lucide-react";
 
 const MONTHS = [
@@ -48,7 +48,7 @@ export default function ProcessPayrollPage() {
   const [uploadResult, setUploadResult] = useState<UploadResult | null>(null);
   const [generateResult, setGenerateResult] = useState<GenerateResult | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [cpfListKey, setCpfListKey] = useState(0);
+  const [reconKey, setReconKey] = useState(0);
 
   const now = new Date();
   const [month, setMonth] = useState(String(now.getMonth() + 1));
@@ -87,6 +87,7 @@ export default function ProcessPayrollPage() {
       }
 
       setUploadResult(data);
+      setReconKey((k) => k + 1);
 
       toast({
         title: "Payroll uploaded",
@@ -126,6 +127,7 @@ export default function ProcessPayrollPage() {
       }
 
       setGenerateResult(data);
+      setReconKey((k) => k + 1);
 
       toast({
         title: "Payroll generated",
@@ -153,7 +155,11 @@ export default function ProcessPayrollPage() {
       <div>
         <h1 className="text-3xl font-bold text-white">Process Payroll</h1>
         <p className="text-gray-400 mt-1">
-          Upload a CPF submission or salary data, or auto-generate payslips
+          Check payslips against CPF, upload salary data or auto-generate payslips. To upload a CPF statement, go to{" "}
+          <Link href="/payroll/cpf-submissions" className="text-blue-400 hover:underline">
+            CPF Submission
+          </Link>
+          .
         </p>
       </div>
 
@@ -198,9 +204,13 @@ export default function ProcessPayrollPage() {
         </CardContent>
       </Card>
 
-      {/* CPF Submission PDF */}
-      <CpfSubmissionUpload onProcessed={() => setCpfListKey((k) => k + 1)} />
-      <CpfSubmissionHistory refreshKey={cpfListKey} />
+      {/* Payroll vs CPF */}
+      <PayrollCpfReconciliation
+        month={month}
+        year={year}
+        periodLabel={`${MONTHS[parseInt(month) - 1]} ${year}`}
+        refreshKey={reconKey}
+      />
 
       {/* Excel Upload */}
       <Card className="bg-gray-950 border-gray-800">

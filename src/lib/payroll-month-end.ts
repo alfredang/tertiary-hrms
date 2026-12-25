@@ -575,7 +575,7 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
         (run.cpfUploaded
           ? ""
           : `<p>No CPF statement was uploaded for ${escapeHtml(label)}, so payslips were made from each person's base salary. ` +
-            `Uploading the CPF statement on Payroll → Upload CPF replaces the staff payslips with the filed figures.</p>`) +
+            `Uploading the CPF statement on Payroll → CPF Submission replaces the staff payslips with the filed figures.</p>`) +
         list("Staff not on the CPF statement (no payslip made)", run.staffNotOnCpf) +
         list("Needs attention", run.problems),
     }).catch((err) => console.error("[payroll-month-end] admin notice failed:", err));

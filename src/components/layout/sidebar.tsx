@@ -179,8 +179,8 @@ const navigationGroups: NavGroup[] = [
         // Interns see their own payslips too (Alfred, 26 Nov 2026).
         children: [
           { name: "Payroll", href: "/payroll", icon: DollarSign, exact: true as const },
-          { name: "Upload CPF", href: "/payroll/generate", icon: ShieldCheck, adminOnly: true as const },
-          { name: "CPF Submissions", href: "/payroll/cpf-submissions", icon: FileText, financeOnly: true as const },
+          { name: "Process Payroll", href: "/payroll/generate", icon: ShieldCheck, adminOnly: true as const },
+          { name: "CPF Submission", href: "/payroll/cpf-submissions", icon: FileText, financeOnly: true as const },
         ],
       },
     ],
@@ -432,7 +432,7 @@ function TopLevelNavItem({
   isAdmin: boolean;
   canSeeFinance: boolean;
 }) {
-  // Children may be admin-gated (e.g. Upload CPF). Drop hidden ones up front so
+  // Children may be admin-gated (e.g. Process Payroll). Drop hidden ones up front so
   // the expand chevron disappears too when nothing is left to show.
   const visibleChildren = item.children?.filter(
     (c) => (!c.adminOnly || isAdmin) && (!c.financeOnly || canSeeFinance) && (!c.internOrAdmin || isAdmin || isInternView),
