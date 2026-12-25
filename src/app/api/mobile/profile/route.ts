@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso, num } from "@/lib/mobile-api";
 import { OFFICE_HOURS_LABEL, splitWorkWeek } from "@/lib/attendance-policy";
 import { ccpJson, probationJson } from "@/lib/probation-store";
+import { loadMyEmployment } from "@/lib/my-employment";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function GET() {
     include: { department: { select: { name: true } }, user: { select: { email: true, roles: true } } },
   });
   if (!employee) return NextResponse.json({ employee: null });
+  const employment = await loadMyEmployment(employee.id).catch(() => null);
 
   return NextResponse.json({
     employee: {
@@ -51,6 +53,9 @@ export async function GET() {
       // Probation and CCP (16 Dec 2026): same objects as GET /api/employees/{id}/probation.
       probation: probationJson(employee),
       ccp: ccpJson(employee),
+      // Manager(s) and job responsibilities (26 Dec 2026), as on the web dashboard.
+      managers: employment?.managers ?? [],
+      jobResponsibilities: employee.jobResponsibilities,
     },
   });
 }

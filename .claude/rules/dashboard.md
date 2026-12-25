@@ -18,7 +18,8 @@ Follow the user-level skill `admin-dashboard` (~/.claude/skills/admin-dashboard/
     balance is left. "Paid leave taken" is no longer a tile. Never compute these a second way on the dashboard;
   - staff, intern and accountant views, between the tiles and Quick Actions (Alfred, 26 Dec 2026): "My Employment"
     (Employee ID, Start Date, Employment Type, Department, Manager; `my-employment-card.tsx`), then the read-only
-    Job Responsibilities card. Loader `src/lib/my-employment.ts`: manager = `managerIds`, else `managerId`;
+    Job Responsibilities card. Loader `src/lib/my-employment.ts`: manager = `managerIds`, else `managerId`.
+    Apps: `employment` on `/api/mobile/summary`, `managers` and `jobResponsibilities` on `/api/mobile/profile`;
   - trainer view (View As → Trainer Admin, admins holding TRAINER_ADMIN): the trainer row only;
   - TRAINER_ADMIN holders: a second row, Total Trainers, Total ACLP Trainers, Total Non-ACLP Trainers (`TrainerKpiRow`, same counting as `/trainers`),
     under their own row. For an admin: the admin view only (plus the trainer view), not staff, intern or accountant

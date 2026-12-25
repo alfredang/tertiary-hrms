@@ -4,6 +4,7 @@ import { getMobileContext, unauthorized, num } from "@/lib/mobile-api";
 import { annualLeaveAmounts, leaveBalancePeriodWhere } from "@/lib/annual-leave-policy";
 import { loadLeaveSummary } from "@/lib/approval-summaries";
 import { getFinanceKpis, getTrainerKpis } from "@/lib/dashboard-kpis";
+import { loadMyEmployment } from "@/lib/my-employment";
 
 export const dynamic = "force-dynamic";
 
@@ -66,12 +67,16 @@ export async function GET(req: Request) {
   // - trainerKpis: Trainer Admins, trainer counts (all / ACLP / non-ACLP).
   const view = new URL(req.url).searchParams.get("view");
   const isAccountant = ctx.isAdmin ? view === "accountant" : ctx.roles.includes("ACCOUNTANT");
-  const [leaveSummary, financeKpis, trainerKpis] = await Promise.all([
+  // - employment: the person's own employment details and job responsibilities (26 Dec 2026), in the staff,
+  //   intern and accountant views, as on the web dashboard.
+  const ownView = !ctx.isAdmin || view === "staff" || view === "intern" || view === "accountant";
+  const [leaveSummary, financeKpis, trainerKpis, employment] = await Promise.all([
     // Admins apply no leave or MC for themselves (Alfred, 22 Nov 2026): no balance tiles in the admin
     // view, only when an admin previews the staff or intern Home with ?view=staff|intern.
     ctx.employeeId && !isAccountant && (!ctx.isAdmin || view === "staff" || view === "intern") ? loadLeaveSummary(ctx.employeeId, year).then((s) => s?.stats ?? null) : Promise.resolve(null),
     isAccountant ? getFinanceKpis().catch(() => null) : Promise.resolve(null),
     ctx.canManageTrainers ? getTrainerKpis().catch(() => null) : Promise.resolve(null),
+    ctx.employeeId && ownView ? loadMyEmployment(ctx.employeeId).catch(() => null) : Promise.resolve(null),
   ]);
 
   return NextResponse.json({
@@ -79,6 +84,7 @@ export async function GET(req: Request) {
     leaveSummary,
     financeKpis,
     trainerKpis,
+    employment,
     role: ctx.role,
     isAdmin: ctx.isAdmin,
     canManageTrainers: ctx.canManageTrainers,
