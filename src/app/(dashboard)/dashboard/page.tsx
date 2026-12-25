@@ -21,6 +21,9 @@ import { getWorkforceBreakdown } from "@/lib/workforce-breakdown";
 import { hasTrainerAdminAccess } from "@/lib/trainer-access";
 import { getFinanceKpis, getTrainerKpis } from "@/lib/dashboard-kpis";
 import { FinanceKpiRow, TrainerKpiRow } from "@/components/dashboard/role-kpis";
+import { loadMyEmployment } from "@/lib/my-employment";
+import { MyEmploymentCard } from "@/components/dashboard/my-employment-card";
+import { JobResponsibilitiesCard } from "@/components/employees/job-responsibilities-card";
 
 /**
  * Admin dashboard data: KPI tiles, the grouped "needs attention" summary and the monthly leave chart.
@@ -202,6 +205,8 @@ export default async function DashboardPage() {
   const isStaffView = !isAdminView;
   // Accountants apply for no leave or MC (Alfred, 22 Nov 2026), so no leave row in the accountant view.
   const showOwnLeave = !isAdminView && !isTrainerView && !isAccountantView;
+  // Own employment details and job responsibilities (Alfred, 26 Dec 2026): staff, interns and accountants.
+  const showMyEmployment = !isAdminView && !isTrainerView;
   // The trainer row shows where the sidebar's Trainers link does (Alfred, 21 Nov 2026): for an
   // admin, the admin and Trainer Admin views only; a holder who is not an admin keeps it, except
   // a real accountant (finance only).
@@ -212,12 +217,13 @@ export default async function DashboardPage() {
   // Independent loaders run together. A row that fails to load is left out; the rest still shows.
   const optional = <T,>(label: string, load: Promise<T>): Promise<T | null> =>
     load.catch((err) => { console.error(`[dashboard] ${label} failed:`, err); return null; });
-  const [activity, adminDash, finance, trainers, staffStats] = await Promise.all([
+  const [activity, adminDash, finance, trainers, staffStats, myEmployment] = await Promise.all([
     getRecentActivity(activityEmployeeId),
     isAdminView ? getAdminDashboard() : Promise.resolve(null),
     isAccountantView ? optional("finance KPIs", getFinanceKpis()) : Promise.resolve(null),
     showTrainers ? optional("trainer KPIs", getTrainerKpis()) : Promise.resolve(null),
     showOwnLeave && currentEmployeeId ? getStaffStats(currentEmployeeId) : Promise.resolve(null),
+    showMyEmployment && currentEmployeeId ? optional("my employment", loadMyEmployment(currentEmployeeId)) : Promise.resolve(null),
   ]);
   // Fallback tiles when the admin dashboard failed to load.
   const adminStats = isAdminView && !adminDash ? await getAdminStats() : null;
@@ -258,6 +264,18 @@ export default async function DashboardPage() {
           {finance && <FinanceKpiRow {...finance} />}
           {(adminStats || staffStats) && <StatsCards adminStats={adminStats} staffStats={staffStats} />}
           {trainers && <TrainerKpiRow {...trainers} title={adminStats || staffStats ? "Trainer Admin" : undefined} />}
+        </>
+      )}
+
+      {myEmployment && (
+        <>
+          <MyEmploymentCard details={myEmployment} />
+          <JobResponsibilitiesCard
+            employeeId={myEmployment.id}
+            title={myEmployment.position}
+            initial={myEmployment.responsibilities}
+            canEdit={false}
+          />
         </>
       )}
 

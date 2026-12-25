@@ -33,7 +33,7 @@ describe("job and status changes", () => {
     expect(jobChanges(before, { ...before })).toEqual([]);
     expect(jobChanges(before, { status: "RESIGNED", position: "Manager", employmentType: "FULL_TIME", department: "Admin" })).toEqual([
       { type: "STATUS", title: "Status: Resigned", detail: "Before: Active" },
-      { type: "JOB", title: "Job function: Manager", detail: "Before: Executive" },
+      { type: "JOB", title: "Job title: Manager", detail: "Before: Executive" },
       { type: "JOB", title: "Employment type: Full Time", detail: "Before: Part Time" },
     ]);
   });

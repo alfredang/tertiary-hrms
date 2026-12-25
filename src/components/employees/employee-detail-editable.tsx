@@ -12,6 +12,7 @@ import {
   Briefcase,
   User,
   FileText,
+  IdCard,
   Pencil,
   Check,
   X,
@@ -148,6 +149,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
     educationLevel: employee.educationLevel,
     avatarUrl: employee.avatarUrl ?? "",
     departmentId: employee.departmentId ?? "",
+    position: employee.position ?? "",
     startDate: formatDateValue(employee.startDate),
     endDate: formatDateValue(employee.endDate),
     employmentType: employee.employmentType,
@@ -228,6 +230,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
         },
         employmentInfo: {
           departmentId: form.departmentId,
+          position: form.position.trim(),
           startDate: form.startDate,
           endDate: form.endDate || null,
           employmentType: form.employmentType,
@@ -275,7 +278,6 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
 
   const statusShown = status.current;
   const displayName = editing ? form.fullName : employee.name;
-  const roleLabel = (employee.department?.name ?? "—");
   const userTypeLabel =
     (employee.user?.roles ?? []).length > 0
       ? employee.user!.roles
@@ -540,6 +542,9 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
+            <Field label="Employee ID" icon={<IdCard className="h-4 w-4 text-gray-400" />}>
+              <p className="font-medium text-white">{employee.employeeId}</p>
+            </Field>
             <Field label="Status">
               {editing ? (
                 <Select value={form.status} onValueChange={(v) => set("status", v as StatusChoice)}>
@@ -561,11 +566,18 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
                 </div>
               )}
             </Field>
-            <Field label="Job Function" icon={<Building2 className="h-4 w-4 text-gray-400" />}>
+            <Field label="Job Title" icon={<Briefcase className="h-4 w-4 text-gray-400" />}>
+              {editing ? (
+                <Input value={form.position} onChange={(e) => set("position", e.target.value)} className="bg-gray-900 border-gray-800 text-white" />
+              ) : (
+                <p className="font-medium text-white">{employee.position || "—"}</p>
+              )}
+            </Field>
+            <Field label="Department" icon={<Building2 className="h-4 w-4 text-gray-400" />}>
               {editing ? (
                 <Select value={form.departmentId} onValueChange={(v) => set("departmentId", v)}>
                   <SelectTrigger className="bg-gray-900 border-gray-800 text-white">
-                    <SelectValue placeholder="Select job function" />
+                    <SelectValue placeholder="Select department" />
                   </SelectTrigger>
                   <SelectContent>
                     {departments.map((d) => (
@@ -574,7 +586,7 @@ export function EmployeeDetailEditable({ employee, departments, canEdit, status,
                   </SelectContent>
                 </Select>
               ) : (
-                <p className="font-medium text-white">{roleLabel}</p>
+                <p className="font-medium text-white">{employee.department?.name ?? "—"}</p>
               )}
             </Field>
             <Field label="Job Role">

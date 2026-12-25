@@ -87,7 +87,7 @@ const STATUS_LABEL: Record<string, string> = {
   RESIGNED: "Resigned",
   INACTIVE: "Inactive",
 };
-const EMPLOYMENT_LABEL: Record<string, string> = { FULL_TIME: "Full Time", PART_TIME: "Part Time", CONTRACT: "Contract", INTERN: "Intern" };
+export const EMPLOYMENT_LABEL: Record<string, string> = { FULL_TIME: "Full Time", PART_TIME: "Part Time", CONTRACT: "Contract", INTERN: "Intern" };
 const LEFT = ["TERMINATED", "RESIGNED", "INACTIVE"];
 
 interface JobFields {
@@ -107,7 +107,7 @@ export function jobChanges(before: JobFields, after: JobFields): HistoryChange[]
     out.push({ type, title: `${name}: ${labels[b] ?? b}`, detail: a ? `Before: ${labels[a] ?? a}` : null });
   };
   add("STATUS", "Status", before.status, after.status, STATUS_LABEL);
-  add("JOB", "Job function", before.position, after.position);
+  add("JOB", "Job title", before.position, after.position);
   add("JOB", "Employment type", before.employmentType, after.employmentType, EMPLOYMENT_LABEL);
   add("JOB", "Department", before.department, after.department);
   return out;
