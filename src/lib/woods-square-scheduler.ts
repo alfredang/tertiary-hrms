@@ -13,6 +13,7 @@ import {
 // playwright) is imported lazily inside runScheduledSend, so it never enters the
 // instrumentation/timer static bundle (which can't webpack those).
 import type { SendOutcome } from "@/lib/woods-square-send";
+import { WOODS_SQUARE_JOB } from "@/lib/woods-square-workflow";
 import { type ScheduleConfig, getScheduleConfig, saveScheduleConfig } from "@/lib/woods-square-schedule";
 
 const isoToHabitap = (iso: string) => format(parseISO(iso), HABITAP_DATE_FMT);
@@ -152,6 +153,30 @@ async function notifyScheduleFailure(message: string): Promise<void> {
 }
 
 /**
+ * One line in the run log (CronJobRun) per send, for the Execution tab of Agentic Workflows → Woods Square Invite.
+ * Never throws: a missing log line must not affect a send. A send that only met another one in progress is not logged.
+ */
+export async function recordSendRun(startedAt: Date, run: { mode: "test" | "production"; by?: string; result?: ScheduledRunResult; error?: string }): Promise<void> {
+  const { mode, by, result } = run;
+  if (result && !runHadFailure(result) && runWasContended(result)) return;
+  const reasons = (result?.windows ?? []).flatMap((w) => (w.outcome.ok ? w.outcome.failed.map((f) => f.error) : [w.outcome.error]));
+  const failed = !result || runHadFailure(result);
+  const now = new Date();
+  try {
+    await prisma.cronJobRun.create({
+      data: {
+        jobId: WOODS_SQUARE_JOB, trigger: by === undefined ? "SCHEDULED" : "MANUAL", status: failed ? "FAILED" : "SUCCESS",
+        startedAt, finishedAt: now, durationMs: now.getTime() - startedAt.getTime(),
+        error: failed ? (run.error ?? reasons[0] ?? "No reason recorded").slice(0, 2000) : null,
+        details: { mode, ...(by ? { by } : {}), ...(result ? { month: result.month, recipients: result.recipients } : {}) },
+      },
+    });
+  } catch (err) {
+    console.warn("[woods-square-scheduler] run not logged:", err instanceof Error ? err.message : err);
+  }
+}
+
+/**
  * Run the send, then record the outcome:
  *  - on full success: stamp the mode's watermark (`lastTestFiredAt` / `lastProdFiredAt`) so
  *    it won't re-run, and clear the failure flag;
@@ -165,7 +190,8 @@ async function runAndFinalize(
   opts: { mode: "test" | "production"; testRecipientIds?: string[] | null },
   todayKey: string,
 ): Promise<{ fired: boolean; detail: unknown }> {
-  await saveScheduleConfig({ lastAttemptAt: new Date().toISOString() });
+  const startedAt = new Date();
+  await saveScheduleConfig({ lastAttemptAt: startedAt.toISOString() });
 
   const notifyOncePerDay = async (message: string) => {
     const notifiedToday =
@@ -180,12 +206,15 @@ async function runAndFinalize(
     result = await runScheduledSend(opts);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    await recordSendRun(startedAt, { mode: opts.mode, error: message });
     await notifyOncePerDay(
       `Next month's Woods Square auto-invite failed to run: ${message}. ` +
         `Open Woods Square → Settings and use "Run now" to retry.`,
     );
     return { fired: true, detail: { error: message } }; // lastFiredAt NOT set → retry later
   }
+
+  await recordSendRun(startedAt, { mode: opts.mode, result });
 
   if (runHadFailure(result)) {
     await notifyOncePerDay(summarizeFailure(result));

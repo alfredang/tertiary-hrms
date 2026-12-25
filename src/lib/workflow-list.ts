@@ -15,7 +15,8 @@ export const WORKFLOW_IDS = [
   ...REQUEST_WORKFLOW_IDS, "annual-leave-reset",
   "month-end-payroll", "cpf-submission", "monthly-payslip",
   "bank-statement-import", "bank-reconciliation", "quickbooks-check",
-  "clock-in-out", "hr-compliance", "off-day-hours", "morning-notices",
+  "clock-in-out", "hr-compliance", "morning-notices",
+  "woods-square-invite",
 ] as const;
 export type WorkflowId = (typeof WORKFLOW_IDS)[number];
 export const isWorkflowId = (v: unknown): v is WorkflowId => WORKFLOW_IDS.includes(v as WorkflowId);
@@ -62,8 +63,12 @@ export const WORKFLOW_CATEGORIES: WorkflowCategory[] = [
     id: "alerts", label: "Alerts", items: [
       { id: "clock-in-out", title: "Missed Clock In/Out" },
       { id: "hr-compliance", title: "HR Compliance Check" },
-      { id: "off-day-hours", title: "Off Day Hours Reminder" },
       { id: "morning-notices", title: "Birthdays and Away Today" },
+    ],
+  },
+  {
+    id: "building-access", label: "Building Access", items: [
+      { id: "woods-square-invite", title: "Woods Square Invite" },
     ],
   },
 ];

@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 /**
- * QuickBooks liveness monitor (read-only), then the accountants' daily "Finance to clear" notice. Daily via Coolify cron, or Settings → Cron Jobs → Run Now.
- * Schedule (07:00 SGT = 23:00 UTC): 0 23 * * *
+ * QuickBooks liveness monitor (read-only), then the accountants' "Finance to clear" notice. Weekly (Alfred, 26 Dec 2026) via Coolify cron, or Settings → Cron Jobs → Run Now.
+ * Schedule (Monday 07:00 SGT = Sunday 23:00 UTC): 0 23 * * 0
  * Header: Authorization: Bearer <CRON_SECRET>
  */
 export async function GET(req: NextRequest) {

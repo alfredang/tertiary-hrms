@@ -28,17 +28,6 @@ export const BUILT_IN_CRON_JOBS: BuiltInCronJob[] = [
     status: "active",
   },
   {
-    id: "timesheet-reminder",
-    name: "Timesheet Reminder",
-    description:
-      "Sends a 5:30 PM reminder on weekends and public holidays to employees who haven't submitted their hours yet. Only non-official workdays require timesheet submission. Only a public holiday worked on a normal working day earns Off In Lieu, after admin approval.",
-    schedule: "Daily at 17:30 SGT",
-    cron: "30 9 * * *",
-    method: "GET",
-    path: "/api/cron/timesheet-reminder",
-    status: "active",
-  },
-  {
     id: "deactivate-expired-interns",
     name: "Deactivate Expired Interns",
     description:
@@ -55,8 +44,8 @@ export const BUILT_IN_CRON_JOBS: BuiltInCronJob[] = [
     name: "QuickBooks Liveness Monitor",
     description:
       "Read-only health check of the QuickBooks connection: refreshes the OAuth token, makes a CompanyInfo call, records latency and the refresh-token expiry horizon. Alerts Alfred Ang and Tan Soik Ching (in-app + email) when it fails or the refresh token has 14 days or less left.",
-    schedule: "Daily at 07:00 SGT",
-    cron: "0 23 * * *",
+    schedule: "Mondays at 07:00 SGT",
+    cron: "0 23 * * 0",
     method: "GET",
     path: "/api/cron/quickbooks-health",
     status: "active",

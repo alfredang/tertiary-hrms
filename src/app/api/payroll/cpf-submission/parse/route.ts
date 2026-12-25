@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { callerName, requirePayEditor } from "@/lib/pay-edit-gate";
 import { CPF_UPLOAD_JOB } from "@/lib/job-workflow-rule";
 import { startUploadRun, updateUploadRun } from "@/lib/upload-run-log";
+import { cpfFileProblem } from "@/lib/cpf-statement-text";
 import { uploadPdfToFolder } from "@/lib/drive";
 import { CPF_FILE_TAG, cpfFileName } from "@/lib/cpf-submission-files";
 import {
@@ -28,21 +29,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const form = await req.formData();
-    const file = form.get("file") as File | null;
-    if (!file) {
+    const form = await req.formData().catch(() => null);
+    const file = form?.get("file");
+    if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    // A wrong file is refused here and never becomes a run; a CPF statement that fails later does.
+    const problem = await cpfFileProblem(buffer);
+    if (problem) return NextResponse.json({ error: problem }, { status: 400 });
     runId = await startUploadRun(CPF_UPLOAD_JOB, { stage: "read", file: file.name, by: await callerName() });
-    if (buffer.subarray(0, 4).toString("latin1") !== "%PDF") {
-      await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "FAILED", error: "Not a PDF file." });
-      return NextResponse.json(
-        { error: "Unsupported file. Upload the CPF EZPay PDF statement." },
-        { status: 400 },
-      );
-    }
 
     const submission = await parseCpfSubmissionPdf({
       pdfBuffer: buffer,

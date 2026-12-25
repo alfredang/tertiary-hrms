@@ -14,9 +14,11 @@ import {
 } from "./workflow-execution-rule";
 import {
   BANK_IMPORT_JOB, bankImportRun, CLOCK_REMINDER_JOB, clockRun, COMPLIANCE_JOB, complianceRun, CPF_UPLOAD_JOB, cpfMonthItem, cpfUploadRun, importBatchItem,
-  INTERN_END_JOB, internEndRun, leaveResetRun, morningNoticesRun, OFF_DAY_HOURS_JOB, offDayHoursRun, PAYROLL_CRON_JOB, PAYROLL_GENERATE_JOB, payrollRun,
+  INTERN_END_JOB, internEndRun, leaveResetRun, morningNoticesRun, PAYROLL_CRON_JOB, PAYROLL_GENERATE_JOB, payrollRun,
   QUICKBOOKS_JOB, quickbooksRun, RECONCILIATION_JOB, reconciliationFailedRun, reconciliationItem,
 } from "./job-workflow-rule";
+import { getScheduleConfig } from "./woods-square-schedule";
+import { WOODS_SQUARE_JOB, woodsSquareExecutions, woodsSquareStatus } from "./woods-square-workflow";
 import { isWeekly, runName, schedulesOf, type WorkflowSchedule } from "./workflow-schedules";
 import { timeOffReasonLabel, timeOffWhen } from "./time-off";
 import { leaveDisplayName } from "./calendar-details";
@@ -283,6 +285,17 @@ async function reconciliationExecutions(now: Date): Promise<WorkflowExecution[]>
   return [...items, ...runRows.filter((r) => !used.has(r.id)).map((r) => reconciliationFailedRun(r, now))];
 }
 
+async function inviteExecutions(now: Date): Promise<WorkflowExecution[]> {
+  const [runRows, invites] = await Promise.all([
+    runs([WOODS_SQUARE_JOB], now, REQUEST_DAYS),
+    prisma.habitapInviteLog.findMany({
+      where: { createdAt: { gte: daysAgo(now, REQUEST_DAYS) } }, orderBy: { createdAt: "asc" },
+      select: { id: true, name: true, email: true, fromDate: true, toDate: true, status: true, error: true, createdAt: true },
+    }),
+  ]);
+  return woodsSquareExecutions(invites, runRows, now);
+}
+
 /** Workflows whose whole history is their run log. */
 const RUN_WORKFLOWS: Partial<Record<WorkflowId, { jobs: string[]; rule: (r: RunRow, now: Date) => WorkflowExecution | null; keepDays?: number }>> = {
   "internship-end": { jobs: [INTERN_END_JOB], rule: internEndRun },
@@ -291,7 +304,6 @@ const RUN_WORKFLOWS: Partial<Record<WorkflowId, { jobs: string[]; rule: (r: RunR
   "quickbooks-check": { jobs: [QUICKBOOKS_JOB], rule: quickbooksRun },
   "clock-in-out": { jobs: [CLOCK_REMINDER_JOB, ROLLUP_JOB], rule: clockRun },
   "hr-compliance": { jobs: [COMPLIANCE_JOB], rule: complianceRun, keepDays: REQUEST_DAYS },
-  "off-day-hours": { jobs: [OFF_DAY_HOURS_JOB], rule: offDayHoursRun },
   "morning-notices": { jobs: [ROLLUP_JOB], rule: morningNoticesRun },
 };
 const OWN_LOADER: Partial<Record<WorkflowId, (now: Date) => Promise<WorkflowExecution[]>>> = {
@@ -300,6 +312,7 @@ const OWN_LOADER: Partial<Record<WorkflowId, (now: Date) => Promise<WorkflowExec
   "cpf-submission": cpfExecutions,
   "bank-statement-import": importExecutions,
   "bank-reconciliation": reconciliationExecutions,
+  "woods-square-invite": inviteExecutions,
 };
 
 export async function loadWorkflowExecutions(id: WorkflowId, now: Date = new Date()): Promise<WorkflowExecution[]> {
@@ -313,7 +326,7 @@ export async function loadWorkflowExecutions(id: WorkflowId, now: Date = new Dat
 
 /** Is the job behind this row of the timetable being called? The same answer on Schedules and on the workflow page. */
 export async function loadScheduleStatus(s: WorkflowSchedule, now: Date = new Date()): Promise<FlowStatus> {
-  if (!s.jobId) return { state: "stopped", detail: "No schedule calls it.", lastRunAt: null };
+  if (s.workflow === "woods-square-invite") return woodsSquareStatus(await getScheduleConfig(), now);
   const latest = await prisma.cronJobRun.findMany({ where: { jobId: s.jobId }, orderBy: { startedAt: "desc" }, take: 5, select: { status: true, startedAt: true, error: true, summary: true, details: true } });
   // A test run (?dryRun=1) sends nothing, so it does not show that the schedule works.
   const last = latest.find((r) => (r.details as { dryRun?: unknown } | null)?.dryRun !== true) ?? null;

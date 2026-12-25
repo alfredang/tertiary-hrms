@@ -5,44 +5,35 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { prisma } from "@/lib/prisma";
 import { getWorkflowAdmin } from "@/lib/workflow-access";
-import { getScheduleConfig } from "@/lib/woods-square-schedule";
-import { formatWhen, type FlowStatus } from "@/lib/workflow-execution-rule";
+import { nextReviewDay } from "@/lib/probation";
+import { PROBATION_SELECT, probationPerson } from "@/lib/probation-store";
+import { formatWhen } from "@/lib/workflow-execution-rule";
 import { loadScheduleStatus } from "@/lib/workflow-executions";
-import { nextDue, scheduleCategory, scheduleWords, WORKFLOW_SCHEDULES, type WorkflowSchedule } from "@/lib/workflow-schedules";
+import { nextDue, scheduleCategory, scheduleHref, scheduleWords, WORKFLOW_SCHEDULES } from "@/lib/workflow-schedules";
 
 export const dynamic = "force-dynamic";
 
 // Schedules (Alfred, 25 Dec 2026): every task the HRMS does by itself at a set time. Each row is an Agentic
 // Workflow and shows the same time and status as its page; the one list is src/lib/workflow-schedules.ts.
 
-/** Woods Square has a timer of its own inside the HRMS, so it does not depend on the outside schedule. */
-async function woodsSquareStatus(): Promise<FlowStatus> {
-  const c = await getScheduleConfig();
-  if (!c.enabled) return { state: "stopped", detail: "Turned off in Woods Square → Manage.", lastRunAt: c.lastProdFiredAt };
-  if (c.testMode) return { state: "stopped", detail: "In test mode in Woods Square → Manage: it goes to the test people only.", lastRunAt: c.lastProdFiredAt };
-  return { state: "active", detail: "Running.", lastRunAt: c.lastProdFiredAt };
-}
-
 /** Without the seconds. */
 const minutes = (iso: string) => formatWhen(iso).replace(/:\d\d$/, "");
-const hrefOf = (s: WorkflowSchedule) => s.href ?? `/workflows/${s.workflow}?tab=execution`;
 
 export default async function SchedulesPage() {
   const who = await getWorkflowAdmin();
   if (!who.allowed) redirect("/dashboard");
   const now = new Date();
-  const [statuses, holidays] = await Promise.all([
-    Promise.all(WORKFLOW_SCHEDULES.map((s) => (s.workflow ? loadScheduleStatus(s, now) : woodsSquareStatus()))),
-    prisma.publicHoliday.findMany({ where: { countryCode: "SG", date: { gte: new Date(now.getTime() - 86_400_000) } }, select: { date: true } }),
+  const [statuses, onProbation] = await Promise.all([
+    Promise.all(WORKFLOW_SCHEDULES.map((s) => loadScheduleStatus(s, now))),
+    prisma.employee.findMany({ where: { probationStatus: "ON_PROBATION", status: { in: ["ACTIVE", "ON_LEAVE"] } }, select: PROBATION_SELECT }),
   ]);
-  const holidayKeys = new Set(holidays.map((h) => h.date.toISOString().slice(0, 10)));
-  const rows = WORKFLOW_SCHEDULES.map((s, i) => ({ s, status: statuses[i], next: nextDue(s, now, holidayKeys) }));
+  const reviewDays = onProbation.map((e) => nextReviewDay({ ...probationPerson(e), probationReviewSentAt: e.probationReviewSentAt }, now)).filter((d): d is string => !!d);
+  const rows = WORKFLOW_SCHEDULES.map((s, i) => ({ s, status: statuses[i], next: nextDue(s, now, reviewDays) }));
   const stopped = rows.filter((r) => r.status.state === "stopped").length;
 
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Agentic Workflows</p>
         <h1 className="text-2xl font-bold text-white sm:text-3xl">Schedules</h1>
         <p className="mt-1 text-sm text-gray-400 sm:text-base">Tasks the HRMS does by itself at a set time. Times are in Singapore time.</p>
       </div>
@@ -65,7 +56,7 @@ export default async function SchedulesPage() {
                   <tr className="border-b border-gray-900 bg-gray-900"><td colSpan={6} className="px-3 py-1.5 text-xs font-semibold text-gray-300">{scheduleCategory(s)}</td></tr>
                 )}
                 <tr className="border-b border-gray-900 last:border-0">
-                  <td className="px-3 py-2 font-medium text-white"><Link href={hrefOf(s)} className="hover:text-primary hover:underline">{s.title}</Link></td>
+                  <td className="px-3 py-2 font-medium text-white"><Link href={scheduleHref(s)} className="hover:text-primary hover:underline">{s.title}</Link></td>
                   <td className="px-3 py-2" title={status.detail}>
                     {status.state === "active"
                       ? <Badge className="border-green-800 bg-green-900 text-green-200">Active</Badge>

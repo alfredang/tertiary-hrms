@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 
-import { parseCpfStatementText, readCpfStatementPdf } from "@/lib/cpf-statement-text";
+import { cpfFileProblem, parseCpfStatementText, readCpfStatementPdf } from "@/lib/cpf-statement-text";
 import { describeClaudeAuthError } from "@/lib/cpf-submission";
 
 // Made-up people, in the layout of a CPF EZPay "Confirm Employee Details" statement.
@@ -69,5 +69,22 @@ describe("readCpfStatementPdf", () => {
 describe("describeClaudeAuthError", () => {
   it("explains a revoked access token (25 Dec 2026)", () => {
     expect(describeClaudeAuthError("Failed to authenticate. API Error: 401 OAuth access token has been revoked.")).toContain("Settings → Credentials");
+  });
+});
+
+describe("cpfFileProblem (26 Dec 2026)", () => {
+  const pdf = (lines: string[]) => {
+    const doc = new jsPDF({ orientation: "landscape" });
+    lines.forEach((l, i) => doc.text(l, 10, 10 + i * 8));
+    return Buffer.from(doc.output("arraybuffer"));
+  };
+  it("refuses a file that is not a PDF, or a PDF of something else", async () => {
+    expect(await cpfFileProblem(Buffer.from("junk"))).toContain("not a PDF");
+    expect(await cpfFileProblem(pdf(["Invoice 123", "Total 50.00"]))).toContain("not a CPF statement");
+  });
+  it("lets through a statement, also one whose figures do not add up, and a scan without text", async () => {
+    expect(await cpfFileProblem(pdf([...HEAD, ...ROWS, TOTAL]))).toBeNull();
+    expect(await cpfFileProblem(pdf([...HEAD, ROWS[0], TOTAL]))).toBeNull();
+    expect(await cpfFileProblem(pdf([]))).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser, isAdminUser } from "@/lib/woods-square-auth";
 import { getScheduleConfig, saveScheduleConfig } from "@/lib/woods-square-schedule";
-import { runHadFailure, runScheduledSend } from "@/lib/woods-square-scheduler";
+import { recordSendRun, runHadFailure, runScheduledSend } from "@/lib/woods-square-scheduler";
 
 // Drives a real browser (one session per 7-day window), so needs the Node runtime + headroom.
 export const runtime = "nodejs";
@@ -31,11 +31,12 @@ export async function POST() {
     );
   }
 
+  const startedAt = new Date();
+  const mode = config.testMode ? ("test" as const) : ("production" as const);
+  const by = user.employee?.name ?? user.email;
   try {
-    const result = await runScheduledSend({
-      mode: config.testMode ? "test" : "production",
-      testRecipientIds: config.testRecipientIds,
-    });
+    const result = await runScheduledSend({ mode, testRecipientIds: config.testRecipientIds });
+    await recordSendRun(startedAt, { mode, by, result });
     // A successful manual run counts as the month's real send — stamp the same watermark the
     // timer path stamps, so the "last send" status and the missed-send nudge stay truthful
     // (run-now bypasses the timer's runAndFinalize that normally records this).
@@ -51,6 +52,7 @@ export async function POST() {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[woods-square-run-now] failed:", err);
+    await recordSendRun(startedAt, { mode, by, error: message });
     return NextResponse.json({ ok: false, error: message }, { status: 500 });
   }
 }

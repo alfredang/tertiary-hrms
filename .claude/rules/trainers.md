@@ -21,9 +21,11 @@ Applies to `src/app/(dashboard)/trainers/**`, `src/app/api/trainers/**`, `src/ap
 - `~/Documents/Supporting Document/Tertiary Infotech/ACTA Trainers /` (trailing space in the folder name), the LMS/TMS
   snapshot (`~/DigitalWorkforce/state/hr/trainers.json`), Vesta's notes, CVs, and email applications.
 - Pipeline: `python3 scripts/trainers/export_planner_trainers.py` → `.trainers/*.json` (git-ignored, PII) →
-  `npx tsx scripts/trainers/import-trainers.ts [--dry-run]` or the Mac agent's `POST /api/agent/trainers/import`
+  `npx tsx scripts/trainers/import-trainers.ts [--dry-run]` or `POST /api/agent/trainers/import`
   (Bearer `AGENT_API_KEY`). The importer only fills blanks / unions lists from CV and email; it never overwrites TMS
   values, and keeps Trainer Admin edits (`editedAt` set) except activity fields.
+- Run by hand only: the daily Trainer Sync on the Mac was removed on 26 Dec 2026 (Alfred: no local scheduled jobs).
+  The server cannot run it, because the ACTA Trainers folder and Vesta's notes exist only on the Mac.
 - The export reuses `~/DigitalWorkforce/bin/trainers-dashboard.py` helpers so HRMS and the Planner Trainer Directory agree.
 
 ## Naming rule (Alfred, 9 Nov 2026)

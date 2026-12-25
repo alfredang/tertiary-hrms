@@ -61,17 +61,18 @@ describe("runs", () => {
     expect(probationRun(run({ details: { payroll: "skipped (not the 1st–3rd)" } }))).toBeNull();
     expect(payslipRun(run({ details: { payroll: "skipped (not the 1st–3rd)" } }))).toBeNull();
   });
-  it("a day with nobody due is Completed; an unsent review is Failed with the name", () => {
-    expect(states(probationRun(run({ details: { probationDue: 0, probationEmailed: 0 } })))).toEqual(["completed", "completed", "skipped"]);
+  it("a probation run is listed only when a review email was not sent, with the name", () => {
+    expect(probationRun(run({ details: { probationDue: 0, probationEmailed: 0 } }))).toBeNull();
+    expect(probationRun(run({ details: { probationDue: 1, probationEmailed: 1 } }))).toBeNull();
     const bad = probationRun(run({ details: { probationDue: 1, probationEmailed: 0, probationFailed: ["NEW STAFF"] } }));
     expect(bad?.status).toBe("failed");
     expect(bad?.steps[2].detail).toContain("NEW STAFF");
     expect(probationRun(run({ details: { probationDue: 0, probationEmailed: 0, probationError: "x" } }))?.status).toBe("failed");
   });
-  it("a run that failed or hung is Failed, one under way is Processing", () => {
+  it("a run that failed or hung is Failed, one under way is not listed", () => {
     expect(probationRun(run({ status: "FAILED", details: null, error: "db down" }))?.steps[0]).toMatchObject({ status: "failed", detail: "db down" });
     const going = run({ status: "RUNNING", details: null, finishedAt: null });
-    expect(probationRun(going, at("2026-12-30T00:31:00Z"))?.status).toBe("processing");
+    expect(probationRun(going, at("2026-12-30T00:31:00Z"))).toBeNull();
     expect(probationRun(going, at("2026-12-30T03:00:00Z"))?.status).toBe("failed");
   });
   it("reads the payroll and payslip-email lines of the roll-up", () => {

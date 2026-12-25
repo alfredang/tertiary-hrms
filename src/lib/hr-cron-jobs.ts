@@ -20,7 +20,7 @@ export const HR_CRON_JOBS: BuiltInCronJob[] = [
     id: "missed-clock-out-rollup",
     name: "Intern Missed Punch Roll-up, Birthdays + Away Today (Admins)",
     description:
-      "Every morning, sends Alfred Ang and Tan Soik Ching one summary of every intern missed clock-in/clock-out in the last 7 days that has no correction filed (in-app notification + email). Silent when there are none. The same run notifies the admins (in-app + phone push) of each active staff member's and intern's birthday that day, and of who is on MC, leave or No Pay Leave today. It also emails the directors a Pass / Fail request for each staff member whose probation has ended (again every 7 days until decided).",
+      "Every morning, sends Alfred Ang and Tan Soik Ching one summary of every intern missed clock-in/clock-out in the last 7 days that has no correction filed (in-app notification + email). Silent when there are none. The same run notifies the admins (in-app + phone push) of each active staff member's and intern's birthday that day, and of who is on MC, leave or No Pay Leave today. It also emails the directors 7 days before a probation ends (again every 7 days until decided), starts the new year's annual leave in January, makes the payslips on the 1st to 3rd and emails them on the 3rd to 7th.",
     schedule: "Daily at 08:30 SGT",
     cron: "30 0 * * *",
     method: "GET",
@@ -36,6 +36,17 @@ export const HR_CRON_JOBS: BuiltInCronJob[] = [
     cron: "30 0 * * 1",
     method: "GET",
     path: "/api/cron/hr-compliance",
+    status: "active",
+  },
+  {
+    id: "woods-square-invite",
+    name: "Woods Square Invite",
+    description:
+      "On the 15th sends everyone on the Woods Square invite list their building access for the next month. A timer inside the HRMS starts it, so no outside schedule is needed; if it fails it tries again every 30 minutes until the month ends. Run Now sends only when this month's invites are due and have not gone out. Turned on and off in Woods Square Invite → Manage.",
+    schedule: "15th of every month at 12:00 SGT",
+    cron: "0 4 15 * *",
+    method: "GET",
+    path: "/api/cron/woods-square",
     status: "active",
   },
 ];

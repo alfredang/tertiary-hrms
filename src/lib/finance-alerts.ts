@@ -83,7 +83,7 @@ ${bodyHtml}
 </body></html>`;
 }
 
-/** What an accountant still has to clear (the daily "Finance to clear" alert). */
+/** What an accountant still has to clear (the weekly "Finance to clear" alert). */
 export interface FinanceToClear {
   claimsPending: number;
   claimsToPay: number;
@@ -117,7 +117,7 @@ export function financeToClearMessage(t: FinanceToClear): string | null {
 }
 
 /**
- * Daily (with the 07:00 QuickBooks check): one "Finance to clear" notice to each accountant when
+ * Mondays (with the 07:00 QuickBooks check): one "Finance to clear" notice to each accountant when
  * anything is outstanding. In-app + phone push only, no email. Best effort, never throws.
  */
 export async function notifyAccountantsToClear(): Promise<{ notified: number; message: string | null }> {

@@ -36,8 +36,8 @@ async function closeExpired(): Promise<Record<string, unknown>> {
     return { ok: true, skipped: "feature disabled", deactivated: 0 };
   }
 
-  // Today at 00:00 SGT, expressed as the matching UTC midnight (mirrors the
-  // timesheet-reminder cron). Comparing endDate < this keeps an intern active
+  // Today at 00:00 SGT, expressed as the matching UTC
+  // midnight. Comparing endDate < this keeps an intern active
   // through their final day and deactivates them the day after endDate.
   const sgtDate = new Date(Date.now() + 8 * 60 * 60 * 1000);
   const todayKey = sgtDate.toISOString().slice(0, 10); // YYYY-MM-DD in SGT

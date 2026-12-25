@@ -1,6 +1,6 @@
 /**
  * Import trainers into the HRMS Trainer table straight from the Mac (needs DATABASE_URL).
- * The Mac agent normally does this over HTTPS instead: POST /api/agent/trainers/import.
+ * The same import over HTTPS: POST /api/agent/trainers/import. Run by hand; nothing schedules it.
  *
  *   python3 scripts/trainers/export_planner_trainers.py      # TMS + ACTA folder + Vesta notes -> .trainers/trainers-export.json
  *   npx tsx scripts/trainers/import-trainers.ts --dry-run     # show what would change

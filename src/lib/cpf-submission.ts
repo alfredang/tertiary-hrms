@@ -176,11 +176,19 @@ export async function parseCpfSubmissionPdf(opts: {
   const byRule = await readCpfStatementPdf(opts.pdfBuffer);
   if (byRule) return byRule;
   console.warn("CPF statement could not be read by rule; falling back to Claude");
-  return parseCpfSubmissionPdfWithClaude({
-    pdfBuffer: opts.pdfBuffer,
-    filename: opts.filename,
-    authToken: (await opts.getAuthToken?.()) ?? null,
-  });
+  try {
+    return await parseCpfSubmissionPdfWithClaude({
+      pdfBuffer: opts.pdfBuffer,
+      filename: opts.filename,
+      authToken: (await opts.getAuthToken?.()) ?? null,
+    });
+  } catch (err) {
+    // Say what went wrong with the statement first; the backup reader's own trouble comes second.
+    throw new Error(
+      "The figures on this statement could not be read, or do not add up to its totals. Download it again from CPF EZPay and upload that file. " +
+        `The backup reader did not help: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
 }
 
 /**

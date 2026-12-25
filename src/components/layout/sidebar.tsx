@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { TEMPLATES, TEMPLATE_KEYS } from "@/lib/email-templates/defaults";
 import { useViewMode } from "./view-mode-context";
 import { WORKFLOW_CATEGORIES, type WorkflowId } from "@/lib/workflow-list";
+import { scheduleHref, schedulesByTime, scheduleWords } from "@/lib/workflow-schedules";
 import { hasTrainerAdminAccess } from "@/lib/trainer-access-client";
 import {
   UserCheck,
@@ -56,7 +57,6 @@ import {
   FileUp,
   PlugZap,
   ClipboardCheck,
-  CalendarPlus,
   Cake,
 } from "lucide-react";
 
@@ -90,6 +90,8 @@ type NavItem = {
   children?: Child[];
   /** Sub-heading inside the section, which folds on its own (Agentic Workflows). */
   category?: { id: string; label: string };
+  /** A scheduled task: its time shows in place of the icon. Left out of the narrow, icons-only sidebar. */
+  schedule?: { time: string; words: string };
 };
 
 type NavGroup = {
@@ -116,8 +118,8 @@ const WORKFLOW_ICONS: Record<WorkflowId, IconType> = {
   "quickbooks-check": PlugZap,
   "clock-in-out": AlarmClock,
   "hr-compliance": ClipboardCheck,
-  "off-day-hours": CalendarPlus,
   "morning-notices": Cake,
+  "woods-square-invite": Building2,
 };
 
 // Sidebar sections (Alfred, 20 Nov 2026). Each heading folds its section; rows keep the same
@@ -223,12 +225,21 @@ const navigationGroups: NavGroup[] = [
     id: "workflows",
     label: "Agentic Workflows",
     items: [
-      // The timetable of every scheduled workflow (Alfred, 25 Dec 2026; src/lib/workflow-schedules.ts).
-      { name: "Schedules", href: "/schedules", icon: CalendarClock, adminOnly: true as const },
       // One category per kind of work; the list is src/lib/workflow-list.ts.
       ...WORKFLOW_CATEGORIES.flatMap((c) =>
         c.items.map((w) => ({ name: w.title, href: `/workflows/${w.id}`, icon: WORKFLOW_ICONS[w.id], adminOnly: true as const, category: { id: c.id, label: c.label } })),
       ),
+    ],
+  },
+  {
+    // Every scheduled task by time of day (Alfred, 26 Dec 2026); the list is src/lib/workflow-schedules.ts.
+    id: "schedules",
+    label: "Schedules",
+    items: [
+      { name: "All Schedules", href: "/schedules", icon: CalendarClock, adminOnly: true as const },
+      ...schedulesByTime().map((s) => ({
+        name: s.title, href: scheduleHref(s), icon: CalendarClock, adminOnly: true as const, schedule: { time: s.time, words: scheduleWords(s) },
+      })),
     ],
   },
   {
@@ -269,7 +280,8 @@ const navigationGroups: NavGroup[] = [
   },
 ];
 
-const CLOSED_GROUPS_KEY = "sidebarClosedGroups";
+// New name on 26 Dec 2026, so every section starts open again for everyone.
+const CLOSED_GROUPS_KEY = "sidebarClosedSections";
 
 /** The sidebar of the Trainer Admin view. */
 function navItemActive(item: NavItem, pathname: string): boolean {
@@ -302,7 +314,8 @@ export function Sidebar({
     setCollapsed(stored);
   }, []);
 
-  // Sections the user folded, remembered per browser. Everything is open by default.
+  // Main sections start open; one the user folds is remembered per browser. Sub-items start folded
+  // (Alfred, 26 Dec 2026), except the group that holds the current page.
   const [closedGroups, setClosedGroups] = useState<string[]>([]);
   useEffect(() => {
     try {
@@ -319,6 +332,9 @@ export function Sidebar({
       return next;
     });
   };
+
+  // Sub-headings (Agentic Workflows) opened or folded by hand; not remembered.
+  const [categoryToggles, setCategoryToggles] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     document.documentElement.style.setProperty("--sidebar-w", collapsed ? "5rem" : "18rem");
@@ -397,7 +413,7 @@ export function Sidebar({
       <nav className="flex flex-1 flex-col">
         <ul role="list" className="flex flex-1 flex-col gap-y-0.5">
           {navigationGroups.map((group, groupIndex) => {
-            const items = group.items.filter(isVisible);
+            const items = group.items.filter((i) => isVisible(i) && !(collapsed && i.schedule));
             if (items.length === 0) return null;
             const open = !group.label || collapsed || !closedGroups.includes(group.id);
             const holdsActive = items.some((i) => navItemActive(i, pathname));
@@ -427,16 +443,16 @@ export function Sidebar({
                   items.map((item, i) => {
                     const category = collapsed ? undefined : item.category;
                     const key = category && `${group.id}:${category.id}`;
-                    const categoryOpen = !key || !closedGroups.includes(key);
                     const starts = category && items[i - 1]?.category?.id !== category.id;
-                    const active = category && items.some((o) => o.category?.id === category.id && navItemActive(o, pathname));
+                    const active = !!category && items.some((o) => o.category?.id === category.id && navItemActive(o, pathname));
+                    const categoryOpen = !key || (categoryToggles[key] ?? active);
                     return (
-                      <Fragment key={`${item.name}:${item.href}`}>
+                      <Fragment key={`${item.name}:${item.href}:${item.schedule?.time ?? ""}`}>
                         {starts && key && (
                           <li className="mt-1">
                             <button
                               type="button"
-                              onClick={() => toggleGroup(key)}
+                              onClick={() => setCategoryToggles((t) => ({ ...t, [key]: !categoryOpen }))}
                               aria-expanded={categoryOpen}
                               className={cn(
                                 "flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-semibold transition-colors hover:text-gray-200",
@@ -520,20 +536,24 @@ function TopLevelNavItem({
       >
         <Link
           href={item.href}
-          title={collapsed ? label : undefined}
+          title={item.schedule ? `${label}: ${item.schedule.words}` : collapsed ? label : undefined}
           className={cn(
             // Compact on desktop; taller in the phone drawer, where rows are tapped.
             "flex items-center gap-x-3 flex-1 min-w-0 py-2.5 lg:py-1.5",
             collapsed ? "justify-center px-2" : "px-3",
           )}
         >
-          <item.icon
-            className={cn(
-              "h-5 w-5 shrink-0",
-              // Inherit the row colour: white on the blue active fill, ink on the light "open group" fill.
-              isActive ? "text-current" : "text-gray-400 group-hover:text-gray-200",
-            )}
-          />
+          {item.schedule ? (
+            <span className="w-9 shrink-0 text-xs tabular-nums text-gray-400 group-hover:text-gray-200">{item.schedule.time}</span>
+          ) : (
+            <item.icon
+              className={cn(
+                "h-5 w-5 shrink-0",
+                // Inherit the row colour: white on the blue active fill, ink on the light "open group" fill.
+                isActive ? "text-current" : "text-gray-400 group-hover:text-gray-200",
+              )}
+            />
+          )}
           {!collapsed && <span className="flex-1 truncate">{label}</span>}
         </Link>
         {!collapsed && children && (

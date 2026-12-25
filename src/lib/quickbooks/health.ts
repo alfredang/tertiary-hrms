@@ -1,5 +1,5 @@
 /**
- * QuickBooks liveness monitor. Runs daily from /api/cron/quickbooks-health and on demand
+ * QuickBooks liveness monitor. Runs weekly from /api/cron/quickbooks-health and on demand
  * from the reconciliation page. Checks:
  *   1. the refresh token still exchanges for an access token (DIRECT mode; forces a refresh,
  *      which also keeps the 100-day refresh-token window rolling);

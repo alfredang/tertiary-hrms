@@ -8,9 +8,9 @@ export const maxDuration = 300;
 
 // POST /api/agent/trainers/import[?dryRun=1]
 //
-// The Mac-side Trainer agent (runs on Alfred's MacBook under the local Claude login) builds the
-// trainer list from the LOCAL DRIVE — the ACTA Trainers folder, the LMS/TMS snapshot, CVs and
-// email applications — and pushes it here. The local drive is the source of truth; Trainer Admin
+// Takes the trainer list built on Alfred's Mac (scripts/trainers/, run by hand; the daily Mac job was
+// removed on 26 Dec 2026) from the LOCAL DRIVE — the ACTA Trainers folder, the LMS/TMS snapshot, CVs
+// and email applications. The local drive is the source of truth; Trainer Admin
 // edits made in the HRMS are kept (see src/lib/trainer-import.ts).
 // Body: { export: {trainers: TrainerRecord[]}, email?: {trainers: EmailTrainer[]}, cv?: {profiles: {...}},
 //         renames?: {"folder:<old>": "folder:<NEW>"} }

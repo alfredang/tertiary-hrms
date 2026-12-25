@@ -7,7 +7,7 @@
  */
 import { workflowTitle, type WorkflowId } from "./workflow-list";
 
-export type FlowSystem = "HRMS" | "Schedule" | "Email" | "Director" | "Drive" | "QuickBooks";
+export type FlowSystem = "HRMS" | "Schedule" | "Email" | "Director" | "Drive" | "QuickBooks" | "Woods Square";
 
 export interface FlowNode {
   kind: "start" | "timer" | "process" | "decision" | "end";
@@ -45,23 +45,22 @@ const tellPerson = (kept: string): FlowNode[] => [
 const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
   "probation-confirmation": {
     summary: "Ask the directors to confirm or end each probation, and tell the staff member.",
-    updated: "25 Dec 2026",
+    updated: "26 Dec 2026",
     flow: [
       { kind: "start", system: "HRMS", title: "A staff member starts on probation", lines: [
         "3 months from the start date (Settings → Leave Policy)",
         "Staff only: never interns or the directors",
         "Leave and MC are unpaid until they are confirmed",
       ] },
-      { kind: "timer", system: "Schedule", title: "Daily probation check", lines: [
-        "Every morning at 08:30 (Singapore)",
-        "Looks for probations ending within 7 days, or already over, with no decision",
+      { kind: "timer", system: "Schedule", title: "7 days before the probation ends", lines: [
+        "At 08:30 (Singapore)",
+        "Nothing is sent before that day",
       ] },
-      { kind: "decision", system: "HRMS", title: "Review due?", side: { label: "No", title: "Nothing is sent", lines: ["Checked again the next morning"] } },
       { kind: "process", system: "Email", title: "Ask the directors to review", lines: [
         "To tansc@, Cc angch@, with Approve and Reject buttons",
         "Also a notice in the HRMS and on their phones",
       ] },
-      { kind: "decision", system: "Email", title: "Email sent?", side: { label: "No", title: "Tried again the next morning", issue: true, lines: ["The run is marked Failed on the Execution tab, with the name"] } },
+      { kind: "decision", system: "Email", title: "Email sent?", side: { label: "No", title: "Tried again the next morning", issue: true, lines: ["Marked Failed on the Execution tab, with the name"] } },
       { kind: "decision", system: "Director", title: "Decided within 7 days?", side: { label: "No", title: "The email is sent again", lines: ["Every 7 days until a director decides", "Leave and MC stay unpaid, also after the end date"] } },
       { kind: "decision", system: "Director", title: "Approved?", side: { label: "No", title: "Rejected: status changes to Terminated", issue: true, lines: [
         "The Reject link asks to confirm first",
@@ -190,9 +189,9 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
   },
   "cpf-submission": {
     summary: "Read the month's CPF statement and make the staff payslips from the figures filed.",
-    updated: "25 Dec 2026",
+    updated: "26 Dec 2026",
     flow: [
-      { kind: "start", system: "HRMS", title: "An admin uploads the CPF EZPay statement", lines: ["Payroll → CPF Submission, as a PDF"] },
+      { kind: "start", system: "HRMS", title: "An admin uploads the CPF EZPay statement", lines: ["Payroll → CPF Submission, as a PDF", "Any other file is refused on the screen"] },
       { kind: "decision", system: "HRMS", title: "Statement read?", side: { label: "No", title: "Stopped: no payslip is changed", issue: true, lines: ["The rows must add up to the statement's own totals", "Marked Failed on the Execution tab, with the reason"] } },
       { kind: "decision", system: "Drive", title: "Filed in the CPF folder?", side: { label: "No", title: "Stopped: no payslip is changed", issue: true, lines: ["The statement must be on record first", "Upload it again"] } },
       { kind: "decision", system: "HRMS", title: "Everyone matched?", side: { label: "No", title: "Named on the screen and on the Execution tab", issue: true, lines: ["Matched by NRIC first, then by name", "No payslip is made for someone not matched; the others go on"] } },
@@ -240,13 +239,15 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
     ],
   },
   "quickbooks-check": {
-    summary: "Check every morning that QuickBooks is connected, and tell the accountants what to clear.",
-    updated: "25 Dec 2026",
+    summary: "Test that the HRMS can still read QuickBooks, which the bank reconciliation needs, and send the accountants their to-do list. Nothing in QuickBooks is changed.",
+    updated: "26 Dec 2026",
     flow: [
-      { kind: "timer", system: "Schedule", title: "Daily QuickBooks check", lines: ["Every morning at 07:00 (Singapore)"] },
-      { kind: "decision", system: "QuickBooks", title: "Connected?", side: { label: "No", title: "The directors are alerted", issue: true, lines: ["By email and in the HRMS", "Reconnect in Settings → Credentials → QuickBooks"] } },
-      { kind: "decision", system: "HRMS", title: "Anything to clear?", side: { label: "No", title: "Nothing is sent", lines: ["Checked again the next morning"] } },
-      { kind: "process", system: "HRMS", title: "Tell the accountants", lines: ["Reconciliation lines to review, expenses not in QuickBooks, claims to pay", "In the HRMS and on their phones, no email"] },
+      { kind: "timer", system: "Schedule", title: "Weekly QuickBooks check", lines: ["Mondays at 07:00 (Singapore), before the bank reconciliation"] },
+      { kind: "process", system: "QuickBooks", title: "Test the connection", lines: ["The HRMS signs in and reads the company name, nothing more"] },
+      { kind: "decision", system: "QuickBooks", title: "Did QuickBooks answer?", side: { label: "No", title: "The directors are emailed", issue: true, lines: ["The bank reconciliation cannot run until it is fixed", "Reconnect in Settings → Credentials → QuickBooks"] } },
+      { kind: "process", system: "HRMS", title: "Count the accountants' open work", lines: ["Reconciliation lines to review", "Bank expenses not yet in QuickBooks", "Expense claims to pay or waiting for approval"] },
+      { kind: "decision", system: "HRMS", title: "Anything to clear?", side: { label: "No", title: "Nothing is sent", lines: ["Checked again next Monday"] } },
+      { kind: "process", system: "HRMS", title: "Send the accountants the to-do list", lines: ["In the HRMS and on their phones, no email"] },
       { kind: "end", system: "HRMS", title: "Done" },
     ],
   },
@@ -276,17 +277,6 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
       { kind: "end", system: "HRMS", title: "Done", lines: ["Nothing is changed: the directors decide what to do"] },
     ],
   },
-  "off-day-hours": {
-    summary: "On weekends and public holidays, remind people who are working to log their hours.",
-    updated: "25 Dec 2026",
-    flow: [
-      { kind: "timer", system: "Schedule", title: "Off day check", lines: ["17:30 (Singapore), on weekends and public holidays"] },
-      { kind: "decision", system: "HRMS", title: "Hours logged, or on leave?", side: { label: "Yes", title: "Left out", lines: ["No reminder is needed"] } },
-      { kind: "process", system: "Email", title: "Email the person", lines: ["Asks anyone who is working to log the hours by 23:30, Cc the directors", "Also a notice in the HRMS and on their phone"] },
-      { kind: "decision", system: "Email", title: "Email sent?", side: { label: "No", title: "Marked Failed on the Execution tab", issue: true, lines: ["With the name and the reason"] } },
-      { kind: "end", system: "HRMS", title: "Done", lines: ["Hours logged go to an admin for approval"] },
-    ],
-  },
   "morning-notices": {
     summary: "Tell the directors each morning about birthdays and who is on MC or leave.",
     updated: "25 Dec 2026",
@@ -297,6 +287,20 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
       { kind: "decision", system: "HRMS", title: "Anyone on MC or leave?", side: { label: "No", title: "No away notice", lines: ["Nothing is sent on weekends and public holidays"] } },
       { kind: "process", system: "HRMS", title: "Away today notice", lines: ["Names and the kind of leave, MC first"] },
       { kind: "end", system: "HRMS", title: "Done", lines: ["In the HRMS and on the directors' phones, without sound and without email"] },
+    ],
+  },
+  "woods-square-invite": {
+    summary: "Send everyone on the invite list their Woods Square building access for the next month.",
+    updated: "26 Dec 2026",
+    flow: [
+      { kind: "timer", system: "Schedule", title: "Once a month", lines: ["On the 15th at 12:00 (Singapore)", "The invites are for the whole of the next month"] },
+      { kind: "decision", system: "HRMS", title: "Turned on, and not in test mode?", side: { label: "No", title: "Nothing goes out to everyone", lines: ["Test mode sends to the chosen test people only", "Both are set in Woods Square Invite → Manage"] } },
+      { kind: "process", system: "HRMS", title: "List who needs access", lines: ["Everyone on the Woods Square invite list", "People who left, or have no email address, are left out"] },
+      { kind: "decision", system: "HRMS", title: "Any days not covered yet?", side: { label: "No", title: "Not sent again", lines: ["They already have invites for the whole month"] } },
+      { kind: "process", system: "Woods Square", title: "Make the invites", lines: ["Only for the days still missing", "In periods of up to 7 days, 8:00 AM to 11:00 PM"] },
+      { kind: "decision", system: "Woods Square", title: "All invites made?", side: { label: "No", title: "Tried again after 30 minutes", issue: true, lines: ["Until it works or the month ends", "The admins get a notice in the HRMS, once a day at most", "Marked Failed on the Execution tab, with the names"] } },
+      { kind: "process", system: "Email", title: "Tell each person", lines: ["Woods Square emails the PIN for each period", "Also a notice in the HRMS"] },
+      { kind: "end", system: "HRMS", title: "Done", lines: ["An admin can also send at any time from Woods Square Invite, for example when someone asks for access"] },
     ],
   },
 };

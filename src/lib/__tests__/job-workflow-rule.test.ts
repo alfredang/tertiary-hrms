@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BANK_IMPORT_JOB, bankImportRun, CLOCK_REMINDER_JOB, clockRun, complianceRun, CPF_UPLOAD_JOB, cpfMonthItem, cpfUploadRun, internEndRun, leaveResetRun,
-  morningNoticesRun, offDayHoursRun, PAYROLL_GENERATE_JOB, payrollRun, quickbooksRun, reconciliationFailedRun, reconciliationItem, type ReconciliationRow,
+  morningNoticesRun, PAYROLL_GENERATE_JOB, payrollRun, quickbooksRun, reconciliationFailedRun, reconciliationItem, type ReconciliationRow,
 } from "@/lib/job-workflow-rule";
 import { ROLLUP_JOB, type RunRow } from "@/lib/workflow-execution-rule";
 
@@ -82,10 +82,8 @@ describe("alerts", () => {
     expect(clockRun(run(ROLLUP_JOB, { missed: 2, noClockIn: 1, noClockOut: 1, emailed: 1 }), now)?.status).toBe("completed");
     expect(clockRun(run(ROLLUP_JOB, { missed: 2, noClockIn: 1, noClockOut: 1, emailed: 0 }), now)?.status).toBe("failed");
   });
-  it("compliance, off days, morning notices", () => {
+  it("compliance, morning notices", () => {
     expect(complianceRun(run("hr-compliance", { counts: { high: 1, medium: 0, low: 2 }, checked: { staff: 9, interns: 5 }, emailed: 1 }), now)).toMatchObject({ status: "completed", subtitle: "3 findings" });
-    expect(offDayHoursRun(run("timesheet-reminder", { ok: true, skipped: "weekday — no reminder needed" }), now)).toBeNull();
-    expect(offDayHoursRun(run("timesheet-reminder", { dayLabel: "Saturday", sent: 3, skipped: 1, emailErrors: ["C: bounced"] }), now)?.status).toBe("failed");
     expect(morningNoticesRun(run(ROLLUP_JOB, { birthdays: 0, away: 0 }), now)).toBeNull();
     expect(morningNoticesRun(run(ROLLUP_JOB, { birthdays: 1, birthdayNotified: 2, away: 0 }), now)?.status).toBe("completed");
   });

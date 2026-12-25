@@ -19,7 +19,6 @@ export const RECONCILIATION_JOB = "weekly-bank-reconciliation";
 export const QUICKBOOKS_JOB = "quickbooks-health";
 export const CLOCK_REMINDER_JOB = "missed-clock-out-reminder";
 export const COMPLIANCE_JOB = "hr-compliance";
-export const OFF_DAY_HOURS_JOB = "timesheet-reminder";
 export const INTERN_END_JOB = "deactivate-expired-interns";
 
 const NOT_LOGGED = "Not recorded before 25 Dec 2026";
@@ -266,13 +265,13 @@ export function quickbooksRun(r: RunRow, now: Date = new Date()): WorkflowExecut
     // The run itself worked when it has a result, also when the result is that QuickBooks is down.
     state ? { name: "Start the 07:00 check", done: r.startedAt } : startFact(r, now, "Start the 07:00 check"),
     {
-      name: "Check the QuickBooks connection", done: !!state, failed: state === "FAIL" && (message ?? "QuickBooks did not answer."),
+      name: "Test that the HRMS can read QuickBooks", done: !!state, failed: state === "FAIL" && (message ?? "QuickBooks did not answer."),
       detail: ok ? `Connected${text(health.companyName) ? ` to ${health.companyName}` : ""}` : message,
     },
-    { name: "Alert the directors", done: health.alerted === true, skipped: !!state && (ok ? "The connection is fine" : "Already told about this problem"), detail: "To tansc@, Cc angch@" },
-    { name: "Tell the accountants what to clear", done: told > 0, skipped: !!state && (text(clear.message) ? "No accountant to tell" : "Nothing to clear"), detail: text(clear.message) },
+    { name: "Email the directors if it cannot", done: health.alerted === true, skipped: !!state && (ok ? "The connection is fine" : "Already told about this problem"), detail: "To tansc@, Cc angch@" },
+    { name: "Send the accountants their to-do list", done: told > 0, skipped: !!state && (text(clear.message) ? "No accountant to tell" : "Nothing to clear"), detail: text(clear.message) },
   ];
-  return runOf(r, now, "Daily QuickBooks check", runTrigger(r, "07:00"), facts);
+  return runOf(r, now, "QuickBooks check", runTrigger(r, "07:00"), facts);
 }
 
 // ── Alerts ──────────────────────────────────────────────────────────────────
@@ -328,20 +327,6 @@ export function complianceRun(r: RunRow, now: Date = new Date()): WorkflowExecut
       failed: reached && d.dryRun !== true && num(d.emailed) === 0 && "The email could not be sent.", detail: "To tansc@, Cc angch@",
     },
   ], reached ? { subtitle: count(findings, "finding") } : {});
-}
-
-/** Weekends and public holidays only: null on a working day, when there is nothing to send. */
-export function offDayHoursRun(r: RunRow, now: Date = new Date()): WorkflowExecution | null {
-  const d = runDetails(r);
-  if (d.skipped && typeof d.skipped === "string") return null;
-  const day = text(d.dayLabel);
-  const sent = num(d.sent);
-  const failed = strings(d.emailErrors);
-  return runOf(r, now, day ?? "Off day hours reminder", runTrigger(r, "17:30"), [
-    startFact(r, now, "Start the 17:30 run"),
-    { name: "Find who has not logged hours", done: !!day, detail: `${num(d.skipped)} left out: on leave, or hours already logged` },
-    { name: "Email each person", failed: failed.length > 0 && `${sent} sent, ${failed.length} failed: ${failed.join("; ")}`, done: sent > 0, skipped: !!day && "Nobody to remind", detail: `${sent} sent, Cc the directors` },
-  ], day ? { subtitle: `${count(sent, "reminder")} sent` } : {});
 }
 
 /** Birthdays and who is away: in-app and phone notices to the directors. Null on a day with neither. */

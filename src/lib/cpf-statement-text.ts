@@ -71,6 +71,22 @@ export async function extractPdfText(pdf: Buffer): Promise<string> {
   }
 }
 
+/** Pure: a PDF with readable text that never mentions a CPF contribution or submission. A scan (no text) is not judged. */
+export function isOtherDocument(text: string): boolean {
+  const words = text.replace(/--\s*\d+ of \d+\s*--/g, "").match(/[A-Za-z]{2,}/g) ?? [];
+  return words.length > 0 && !(/\bCPF\b/i.test(text) && /contribution|submission/i.test(text));
+}
+
+/**
+ * Why this file cannot be a CPF statement, or null when it may be one. Asked before the upload is logged as a
+ * run: a wrong file is refused on the screen, it is not a failed CPF submission (Alfred, 26 Dec 2026).
+ */
+export async function cpfFileProblem(file: Buffer): Promise<string | null> {
+  if (file.subarray(0, 4).toString("latin1") !== "%PDF") return "This is not a PDF. Upload the CPF EZPay statement as a PDF.";
+  const text = await extractPdfText(file).catch(() => "");
+  return isOtherDocument(text) ? "This PDF is not a CPF statement. Upload the CPF EZPay statement for the month." : null;
+}
+
 /** Null (never an error) when the PDF cannot be read by rule, so the caller can fall back. */
 export async function readCpfStatementPdf(pdf: Buffer): Promise<CpfSubmission | null> {
   try {

@@ -184,7 +184,10 @@ export function startFact(r: RunRow, now: Date, name = "Start the 08:30 run"): S
   return { name, done: r.startedAt };
 }
 
-/** One daily probation check. Null when the run is from before the workflow existed. */
+/**
+ * The 08:30 run, listed only when it could not send a review email (Alfred, 26 Dec 2026: "we don't need the
+ * daily probation check"). The people on probation are the list; a run with nothing wrong is null.
+ */
 export function probationRun(r: RunRow, now: Date = new Date()): WorkflowExecution | null {
   const d = runDetails(r);
   const reached = typeof d.probationDue === "number";
@@ -194,9 +197,11 @@ export function probationRun(r: RunRow, now: Date = new Date()): WorkflowExecuti
   const failedNames = strings(d.probationFailed);
   const missed = Math.max(due - sent, failedNames.length);
   const readError = typeof d.probationError === "string" ? d.probationError : null;
+  if (reached && !readError && missed === 0 && r.status === "SUCCESS") return null;
+  if (r.status === "RUNNING" && !runHung(r, now)) return null;
   const steps = settleSteps([
     startFact(r, now),
-    { name: "Check everyone on probation", done: reached && !readError, failed: readError, detail: due ? `${due} review${due === 1 ? "" : "s"} due` : "No review due" },
+    { name: "Find the reviews due", done: reached && !readError, failed: readError, detail: due ? `${due} review${due === 1 ? "" : "s"} due` : "No review due" },
     {
       name: "Email the directors",
       failed: missed > 0 && `${missed} of ${due} not sent${failedNames.length ? `: ${failedNames.join(", ")}` : ""}. The next 08:30 run tries again.`,
@@ -205,7 +210,7 @@ export function probationRun(r: RunRow, now: Date = new Date()): WorkflowExecuti
       detail: `${sent} sent`,
     },
   ]);
-  return buildExecution({ id: `run:${r.id}`, title: "Daily probation check", trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
+  return buildExecution({ id: `run:${r.id}`, title: "Review email not sent", trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
 }
 
 /** Day of the month in Singapore. */

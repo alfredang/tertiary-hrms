@@ -194,6 +194,16 @@ export function probationReviewDue(
   return !p.probationReviewSentAt || now.getTime() - p.probationReviewSentAt.getTime() >= 7 * 86_400_000;
 }
 
+/** The day the next review email goes out; null when no decision is waiting. */
+export function nextReviewDay(p: ProbationPerson & { probationReviewSentAt?: Date | null }, now: Date = new Date()): string | null {
+  const v = probationView(p, sgtDayKey(now));
+  if (v.phase !== "REVIEW_DUE" && v.phase !== "ON_PROBATION") return null;
+  const from = probationReviewDate(v.end);
+  if (!from || !p.probationReviewSentAt) return from;
+  const again = sgtDayKey(new Date(p.probationReviewSentAt.getTime() + 7 * 86_400_000));
+  return again > from ? again : from;
+}
+
 // ── Career Conversion Programme ─────────────────────────────────────────────
 
 export type CcpPhase = "NONE" | "NOT_STARTED" | "ACTIVE" | "OVER";
