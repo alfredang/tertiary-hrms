@@ -10,11 +10,9 @@
 import { MONTH_NAMES } from "./month-names";
 import { prettyDay, probationReviewDate, sgtDayKey } from "./probation";
 
-export const WORKFLOW_IDS = ["probation-confirmation", "monthly-payslip"] as const;
-export type WorkflowId = (typeof WORKFLOW_IDS)[number];
-export const isWorkflowId = (v: unknown): v is WorkflowId => WORKFLOW_IDS.includes(v as WorkflowId);
+export * from "./workflow-list";
 
-/** The 08:30 SGT roll-up runs both workflows; a payslip "Send" click is logged under its own job id. */
+/** The 08:30 SGT roll-up runs several workflows; a payslip "Send" click is logged under its own job id. */
 export const ROLLUP_JOB = "missed-clock-out-rollup";
 export const PAYSLIP_SEND_JOB = "monthly-payslip-send";
 /** First pay month the Monthly Payslip workflow sends by itself (built 17 Dec 2026). */
@@ -43,8 +41,9 @@ export interface WorkflowExecution {
   finishedAt: string | null;
   durationMs: number | null;
   steps: ExecutionStep[];
-  /** The person's page, for an item. */
+  /** The person's page, or the request itself, for an item. */
   href?: string;
+  hrefLabel?: string;
 }
 
 export const EXECUTION_STATUS_LABELS: Record<ExecutionStatus, string> = {
@@ -102,6 +101,7 @@ export function buildExecution(input: {
   finishedAt?: Date | string | null;
   steps: ExecutionStep[];
   href?: string;
+  hrefLabel?: string;
   now?: Date;
 }): WorkflowExecution {
   const status = executionStatus(input.steps);
@@ -121,6 +121,7 @@ export function buildExecution(input: {
     durationMs: startedAt && end !== null ? Math.max(0, end - ms(startedAt)) : null,
     steps: input.steps,
     ...(input.href ? { href: input.href } : {}),
+    ...(input.hrefLabel ? { hrefLabel: input.hrefLabel } : {}),
   };
 }
 
@@ -164,19 +165,21 @@ export interface RunRow {
   finishedAt: Date | null;
   details: unknown;
   error: string | null;
+  summary?: string | null;
 }
 
 const RUN_LIMIT_MS = 30 * 60_000;
-const runDetails = (r: RunRow) => (r.details && typeof r.details === "object" ? r.details : {}) as Record<string, unknown>;
-const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
-const runTrigger = (r: RunRow) => (r.trigger === "MANUAL" ? "Run Now" : "Schedule (08:30)");
+export const runDetails = (r: RunRow) => (r.details && typeof r.details === "object" ? r.details : {}) as Record<string, unknown>;
+export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+export const runTrigger = (r: RunRow, when = "08:30") => (r.trigger === "MANUAL" ? "Run Now" : `Schedule (${when})`);
+/** Still marked as running long after it should have ended. */
+export const runHung = (r: RunRow, now: Date) => r.status === "RUNNING" && now.getTime() - r.startedAt.getTime() > RUN_LIMIT_MS;
 
 /** The run itself: done, still going, or stopped before it reached the workflow. */
-function startFact(r: RunRow, now: Date): StepFact {
-  const name = "Start the 08:30 run";
+export function startFact(r: RunRow, now: Date, name = "Start the 08:30 run"): StepFact {
   if (r.status === "FAILED") return { name, failed: r.error || "The run failed before it reached this workflow." };
   if (r.status === "RUNNING") {
-    return now.getTime() - r.startedAt.getTime() > RUN_LIMIT_MS ? { name, failed: "The run did not finish." } : { name };
+    return runHung(r, now) ? { name, failed: "The run did not finish." } : { name };
   }
   return { name, done: r.startedAt };
 }
@@ -205,9 +208,13 @@ export function probationRun(r: RunRow, now: Date = new Date()): WorkflowExecuti
   return buildExecution({ id: `run:${r.id}`, title: "Daily probation check", trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
 }
 
-const sgtDate = (d: Date) => Number(sgtDayKey(d).slice(8));
+/** Day of the month in Singapore. */
+export const sgtDate = (d: Date) => Number(sgtDayKey(d).slice(8));
 
-/** One payroll or payslip mailing run. Null on the days the workflow has nothing to do. */
+/** A roll-up line, or null when the roll-up had nothing to do for it that day ("skipped (…)"). */
+export const activeLine = (v: unknown): string | null => (typeof v === "string" && !v.startsWith("skipped") ? v : null);
+
+/** One payslip mailing run. Null on the days there is nothing to send. Making the payslips: payrollRun(). */
 export function payslipRun(r: RunRow, now: Date = new Date()): WorkflowExecution | null {
   const d = runDetails(r);
   if (r.jobId === PAYSLIP_SEND_JOB) {
@@ -230,33 +237,17 @@ export function payslipRun(r: RunRow, now: Date = new Date()): WorkflowExecution
     });
   }
 
-  const active = (v: unknown): string | null => (typeof v === "string" && !v.startsWith("skipped") ? v : null);
-  const payroll = active(d.payroll);
-  const emails = active(d.payslipEmails);
-  const stopped = (r.status === "FAILED" || r.status === "RUNNING") && sgtDate(r.startedAt) <= 7;
-  if (!payroll && !emails && !stopped) return null;
+  const emails = activeLine(d.payslipEmails);
+  const day = sgtDate(r.startedAt);
+  const stopped = (r.status === "FAILED" || r.status === "RUNNING") && day >= 3 && day <= 7;
+  if (!emails && !stopped) return null;
   const emailFailed = !!emails && (/^failed/.test(emails) || /, \d+ failed$/.test(emails));
   const failedNames = strings(d.payslipEmailFailed);
-  const finished = r.status === "SUCCESS";
   const steps = settleSteps([
     startFact(r, now),
-    {
-      name: "Make the payslips",
-      failed: payroll?.startsWith("failed") && payroll,
-      done: !!payroll,
-      skipped: finished && "Only on the 1st to 3rd",
-      detail: payroll,
-    },
-    {
-      name: "Email the payslips",
-      failed: emailFailed && `${emails}${failedNames.length ? `: ${failedNames.join(", ")}` : ""}`,
-      done: !!emails,
-      skipped: finished && "Only from the 3rd to the 7th",
-      detail: emails,
-    },
+    { name: "Email the payslips", failed: emailFailed && `${emails}${failedNames.length ? `: ${failedNames.join(", ")}` : ""}`, done: !!emails, detail: emails },
   ]);
-  const title = payroll && emails ? "Payroll and payslip emails" : payroll ? "Month-end payroll" : emails ? "Payslip emails" : "Payroll run";
-  return buildExecution({ id: `run:${r.id}`, title, trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
+  return buildExecution({ id: `run:${r.id}`, title: "Payslip emails", trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
 }
 
 // ── Items ───────────────────────────────────────────────────────────────────
@@ -376,12 +367,21 @@ export interface FlowStatus {
 /** The run is daily, so a day and two hours without one means the schedule is not calling the HRMS. */
 export const RUN_LATE_MS = 26 * 3600_000;
 
-export function flowStatus(last: Pick<RunRow, "status" | "startedAt" | "error"> | null, now: Date = new Date()): FlowStatus {
-  if (!last) return { state: "stopped", detail: "The 08:30 run has never been recorded, so nothing goes out by itself.", lastRunAt: null };
+/** What calls a workflow (timetable: src/lib/workflow-schedules.ts), and how long without a run means it has stopped. */
+export interface RunSchedule {
+  run: string;
+  lateMs: number;
+}
+export const ROLLUP_SCHEDULE: RunSchedule = { run: "08:30 run", lateMs: RUN_LATE_MS };
+/** A week and two hours. */
+export const WEEKLY_LATE_MS = 170 * 3600_000;
+
+export function flowStatus(last: Pick<RunRow, "status" | "startedAt" | "error" | "summary"> | null, now: Date = new Date(), { run, lateMs }: RunSchedule = ROLLUP_SCHEDULE): FlowStatus {
+  if (!last) return { state: "stopped", detail: `The ${run} has never been recorded, so nothing goes out by itself.`, lastRunAt: null };
   const lastRunAt = last.startedAt.toISOString();
-  if (now.getTime() - last.startedAt.getTime() > RUN_LATE_MS) {
-    return { state: "stopped", detail: `The 08:30 run has not started since ${prettyDay(sgtDayKey(last.startedAt))}. Nothing goes out by itself until the schedule calls it again.`, lastRunAt };
+  if (now.getTime() - last.startedAt.getTime() > lateMs) {
+    return { state: "stopped", detail: `The ${run} has not started since ${prettyDay(sgtDayKey(last.startedAt))}. Nothing goes out by itself until the schedule calls it again.`, lastRunAt };
   }
-  if (last.status === "FAILED") return { state: "stopped", detail: `The last run failed: ${last.error || "no reason recorded"}.`, lastRunAt };
+  if (last.status === "FAILED") return { state: "stopped", detail: `The last ${run} failed: ${last.error || last.summary || "no reason recorded"}.`, lastRunAt };
   return { state: "active", detail: last.status === "RUNNING" ? "Running now." : "Running. The last run finished.", lastRunAt };
 }

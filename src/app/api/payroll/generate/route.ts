@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePayEditor } from "@/lib/pay-edit-gate";
+import { callerName, requirePayEditor } from "@/lib/pay-edit-gate";
+import { withCronRun } from "@/lib/cron-runs";
+import { PAYROLL_GENERATE_JOB } from "@/lib/job-workflow-rule";
 import { generateBaseSalaryPayslips, MONTHS } from "@/lib/payroll-month-end";
 
 // "Auto-Generate" on /payroll/generate: base-salary payslips for the month, with the
@@ -19,7 +21,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Month and year are required" }, { status: 400 });
     }
 
-    const run = await generateBaseSalaryPayslips({ month, year });
+    // Logged for the Execution tab of the Month-End Payroll workflow.
+    const by = await callerName();
+    const run = await withCronRun(PAYROLL_GENERATE_JOB, async () => ({ ...(await generateBaseSalaryPayslips({ month, year })), by }), "MANUAL");
     const label = `${MONTHS[month - 1]} ${year}`;
     return NextResponse.json({
       message: run.cpfUploaded

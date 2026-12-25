@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requirePayEditor } from "@/lib/pay-edit-gate";
+import { CPF_UPLOAD_JOB } from "@/lib/job-workflow-rule";
+import { updateUploadRun } from "@/lib/upload-run-log";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,6 +25,8 @@ const BodySchema = z.object({
   overwrite: z.boolean().optional().default(false),
   /** Drive id of the archived statement (parse route), stored on each payslip. */
   cpfSubmissionFileId: z.string().regex(/^[A-Za-z0-9_-]{10,}$/).nullish(),
+  /** The run the parse route opened for this upload (Execution tab). */
+  runId: z.string().max(40).nullish(),
 });
 
 // Pay-edit guardrail: only the admins may create or change payslips (src/lib/pay-edit-policy.ts).
@@ -31,6 +35,7 @@ async function isAuthorized(): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
+  let runId: string | null | undefined;
   try {
     if (!(await isAuthorized())) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -44,6 +49,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const { month, year, rows, overwrite, cpfSubmissionFileId } = parsed.data;
+    runId = parsed.data.runId;
 
     const payPeriodStart = new Date(year, month - 1, 1);
     const payPeriodEnd = new Date(year, month, 0);
@@ -153,6 +159,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "SUCCESS", details: { ...results, problems: details } });
     return NextResponse.json({
       message: `Payroll applied from CPF submission for ${month}/${year}`,
       ...results,
@@ -160,6 +167,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Error applying CPF submission:", error);
+    await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "FAILED", error: error instanceof Error ? error.message : "The payslips could not be written." });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

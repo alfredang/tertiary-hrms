@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { withCronRun } from "@/lib/cron-runs";
 
 // Deactivates intern accounts whose employment end date has passed.
 // An INACTIVE employee is blocked from every login path (see src/lib/auth.ts).
@@ -17,12 +18,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Logged for the Execution tab of the Internship End workflow.
+  try {
+    return NextResponse.json(await withCronRun("deactivate-expired-interns", closeExpired));
+  } catch (err) {
+    console.error("[deactivate-expired-interns] failed:", err);
+    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+  }
+}
+
+async function closeExpired(): Promise<Record<string, unknown>> {
   const settings = await prisma.companySettings.findUnique({
     where: { id: "company_settings" },
     select: { autoDeactivateInterns: true },
   });
   if (!settings?.autoDeactivateInterns) {
-    return NextResponse.json({ ok: true, skipped: "feature disabled", deactivated: 0 });
+    return { ok: true, skipped: "feature disabled", deactivated: 0 };
   }
 
   // Today at 00:00 SGT, expressed as the matching UTC midnight (mirrors the
@@ -48,7 +59,7 @@ export async function GET(req: NextRequest) {
   });
 
   if (expired.length === 0) {
-    return NextResponse.json({ ok: true, date: todayKey, deactivated: 0 });
+    return { ok: true, date: todayKey, deactivated: 0 };
   }
 
   const result = await prisma.employee.updateMany({
@@ -68,5 +79,5 @@ export async function GET(req: NextRequest) {
       deactivated.map((d) => `${d.employeeId} (${d.name}, ended ${d.endDate})`).join(", "),
   );
 
-  return NextResponse.json({ ok: true, date: todayKey, deactivated: result.count, interns: deactivated });
+  return { ok: true, date: todayKey, deactivated: result.count, interns: deactivated };
 }

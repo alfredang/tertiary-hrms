@@ -557,6 +557,7 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
   const target = monthEndTarget(now);
   if (!target) return { payroll: "skipped (not the 1st–3rd)" };
   const run = await generateBaseSalaryPayslips(target);
+  let told: "sent" | "failed" | "nothing" = "nothing";
 
   if (run.created > 0 || run.refreshed > 0 || run.staffNotOnCpf.length > 0 || run.problems.length > 0) {
     const label = `${MONTHS[target.month - 1]} ${target.year}`;
@@ -564,7 +565,7 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
       items.length
         ? `<p><b>${escapeHtml(title)}</b></p><ul>${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`
         : "";
-    await notifyAdmins({
+    const sent = await notifyAdmins({
       title: `Payroll for ${label}`,
       message: run.summary,
       type: "PAYROLL_MONTH_END",
@@ -579,6 +580,7 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
         list("Staff not on the CPF statement (no payslip made)", run.staffNotOnCpf) +
         list("Needs attention", run.problems),
     }).catch((err) => console.error("[payroll-month-end] admin notice failed:", err));
+    told = sent && sent.emailed > 0 ? "sent" : "failed";
   }
 
   return {
@@ -587,5 +589,9 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
     payrollCpfUploaded: run.cpfUploaded,
     payrollStaffNotOnCpf: run.staffNotOnCpf.length,
     payrollProblems: run.problems.length,
+    // For the Execution tab of the Month-End Payroll workflow.
+    payrollErrors: run.errors,
+    payrollAttention: [...run.staffNotOnCpf.map((n) => `${n}: not on the CPF statement`), ...run.problems],
+    payrollDirectorsTold: told,
   };
 }

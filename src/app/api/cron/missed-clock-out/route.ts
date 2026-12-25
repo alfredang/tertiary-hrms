@@ -71,11 +71,15 @@ async function runReminder() {
   let notified = 0;
   let emailed = 0;
   const errors: string[] = [];
+  // Names for the Execution tab of the Missed Clock In/Out workflow.
+  const people: string[] = [];
+  const emailFailed: string[] = [];
 
   for (const m of missed) {
     const intern = byId.get(m.employeeId);
     if (!intern) continue;
     const noOut = m.kind === "NO_CLOCK_OUT";
+    people.push(`${intern.name} (no clock-${noOut ? "out" : "in"})`);
     const title = noOut ? "You forgot to clock out" : "You haven't clocked in today";
     const message = noOut
       ? `You clocked in on ${date} but haven't clocked out. Clock out now, or submit a missing clock-out on the Clock In/Out page.`
@@ -103,6 +107,7 @@ async function runReminder() {
       });
       emailed++;
     } catch (err) {
+      emailFailed.push(intern.name);
       errors.push(`email ${intern.employeeCode}: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
@@ -117,6 +122,8 @@ async function runReminder() {
     missedClockIn: missed.filter((m) => m.kind === "NO_CLOCK_IN").length,
     notified,
     emailed,
+    people,
+    emailFailed,
     ...(errors.length ? { errors } : {}),
   };
 }

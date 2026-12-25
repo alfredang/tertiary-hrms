@@ -55,7 +55,7 @@ export function AccountingClient() {
       const saveRes = await fetch("/api/accounting/transactions", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ transactions: rows }),
+        body: JSON.stringify({ transactions: rows, runId: parsed.runId }),
       });
       const saved = await saveRes.json();
       if (!saveRes.ok) throw new Error(saved.error ?? "Failed to save");

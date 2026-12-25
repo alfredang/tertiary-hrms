@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { WORKFLOWS } from "@/lib/workflow-flows";
+import { workflowCategory } from "@/lib/workflow-list";
 import { formatWhen, type FlowStatus, type WorkflowExecution, type WorkflowId } from "@/lib/workflow-execution-rule";
+import { scheduleWords, schedulesOf } from "@/lib/workflow-schedules";
 import { WorkflowFlowChart } from "./workflow-flow-chart";
 import { WorkflowExecutions } from "./workflow-executions";
 
@@ -20,6 +23,7 @@ export function WorkflowView({ id, initialTab, executions, status: initialStatus
   id: WorkflowId; initialTab: WorkflowTab; executions: WorkflowExecution[]; status: FlowStatus; children?: ReactNode;
 }) {
   const info = WORKFLOWS[id];
+  const schedules = schedulesOf(id);
   const [tab, setTab] = useState<WorkflowTab>(initialTab);
   const [active, setActive] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -73,10 +77,17 @@ export function WorkflowView({ id, initialTab, executions, status: initialStatus
   return (
     <div className="space-y-4">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Agentic Workflows</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Agentic Workflows · {workflowCategory(id)}</p>
         <h1 className="text-2xl font-bold text-white sm:text-3xl">{info.title}</h1>
         <p className="mt-1 text-sm text-gray-400 sm:text-base">{info.summary}</p>
-        <span className="mt-2 inline-block rounded-full bg-blue-900 px-2.5 py-0.5 text-xs font-semibold text-blue-200">Workflow updated: {info.updated}</span>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-blue-900 px-2.5 py-0.5 text-xs font-semibold text-blue-200">Workflow updated: {info.updated}</span>
+          {schedules.length > 0 && (
+            <Link href="/schedules" title="Open Schedules" className="rounded-full bg-gray-900 px-2.5 py-0.5 text-xs font-semibold text-gray-300 hover:text-primary">
+              Runs: {schedules.map(scheduleWords).join("; ")}
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

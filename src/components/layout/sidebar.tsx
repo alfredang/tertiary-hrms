@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { cn } from "@/lib/utils";
 import { TEMPLATES, TEMPLATE_KEYS } from "@/lib/email-templates/defaults";
 import { useViewMode } from "./view-mode-context";
+import { WORKFLOW_CATEGORIES, type WorkflowId } from "@/lib/workflow-list";
 import { hasTrainerAdminAccess } from "@/lib/trainer-access-client";
 import {
   UserCheck,
@@ -48,6 +49,15 @@ import {
   Scale,
   RotateCcw,
   FileText,
+  CalendarClock,
+  UserX,
+  RefreshCw,
+  Wallet,
+  FileUp,
+  PlugZap,
+  ClipboardCheck,
+  CalendarPlus,
+  Cake,
 } from "lucide-react";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -78,6 +88,8 @@ type NavItem = {
   trainerAdminOnly?: true; // TRAINER_ADMIN holders only; for admins, in the admin and Trainer Admin views only
   notUnder?: string[]; // sub-paths that belong to another link, so this one is not highlighted there
   children?: Child[];
+  /** Sub-heading inside the section, which folds on its own (Agentic Workflows). */
+  category?: { id: string; label: string };
 };
 
 type NavGroup = {
@@ -85,6 +97,27 @@ type NavGroup = {
   /** Section heading. A group without one (Dashboard) is always shown and cannot be folded. */
   label?: string;
   items: NavItem[];
+};
+
+const WORKFLOW_ICONS: Record<WorkflowId, IconType> = {
+  "probation-confirmation": UserCheck,
+  "internship-end": UserX,
+  "leave-application": CalendarDays,
+  "mc-application": Stethoscope,
+  "time-off": Timer,
+  payback: RotateCcw,
+  "expense-claim": Receipt,
+  "annual-leave-reset": RefreshCw,
+  "cpf-submission": ShieldCheck,
+  "month-end-payroll": Wallet,
+  "monthly-payslip": MailCheck,
+  "bank-statement-import": FileUp,
+  "bank-reconciliation": Scale,
+  "quickbooks-check": PlugZap,
+  "clock-in-out": AlarmClock,
+  "hr-compliance": ClipboardCheck,
+  "off-day-hours": CalendarPlus,
+  "morning-notices": Cake,
 };
 
 // Sidebar sections (Alfred, 20 Nov 2026). Each heading folds its section; rows keep the same
@@ -190,8 +223,12 @@ const navigationGroups: NavGroup[] = [
     id: "workflows",
     label: "Agentic Workflows",
     items: [
-      { name: "Probation Confirmation", href: "/workflows/probation-confirmation", icon: UserCheck, adminOnly: true as const },
-      { name: "Monthly Payslip", href: "/workflows/monthly-payslip", icon: MailCheck, adminOnly: true as const },
+      // The timetable of every scheduled workflow (Alfred, 25 Dec 2026; src/lib/workflow-schedules.ts).
+      { name: "Schedules", href: "/schedules", icon: CalendarClock, adminOnly: true as const },
+      // One category per kind of work; the list is src/lib/workflow-list.ts.
+      ...WORKFLOW_CATEGORIES.flatMap((c) =>
+        c.items.map((w) => ({ name: w.title, href: `/workflows/${w.id}`, icon: WORKFLOW_ICONS[w.id], adminOnly: true as const, category: { id: c.id, label: c.label } })),
+      ),
     ],
   },
   {
@@ -387,17 +424,43 @@ export function Sidebar({
                   <li aria-hidden className="mx-2 my-1 border-t border-gray-800" />
                 )}
                 {open &&
-                  items.map((item) => (
-                    <TopLevelNavItem
-                      key={`${item.name}:${item.href}`}
-                      item={item}
-                      pathname={pathname}
-                      collapsed={collapsed}
-                      isAdmin={isAdmin}
-                      isInternView={isInternView}
-                      canSeeFinance={canSeeFinance}
-                    />
-                  ))}
+                  items.map((item, i) => {
+                    const category = collapsed ? undefined : item.category;
+                    const key = category && `${group.id}:${category.id}`;
+                    const categoryOpen = !key || !closedGroups.includes(key);
+                    const starts = category && items[i - 1]?.category?.id !== category.id;
+                    const active = category && items.some((o) => o.category?.id === category.id && navItemActive(o, pathname));
+                    return (
+                      <Fragment key={`${item.name}:${item.href}`}>
+                        {starts && key && (
+                          <li className="mt-1">
+                            <button
+                              type="button"
+                              onClick={() => toggleGroup(key)}
+                              aria-expanded={categoryOpen}
+                              className={cn(
+                                "flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-semibold transition-colors hover:text-gray-200",
+                                !categoryOpen && active ? "text-primary" : "text-gray-400",
+                              )}
+                            >
+                              <span>{category.label}</span>
+                              {categoryOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                            </button>
+                          </li>
+                        )}
+                        {categoryOpen && (
+                          <TopLevelNavItem
+                            item={item}
+                            pathname={pathname}
+                            collapsed={collapsed}
+                            isAdmin={isAdmin}
+                            isInternView={isInternView}
+                            canSeeFinance={canSeeFinance}
+                          />
+                        )}
+                      </Fragment>
+                    );
+                  })}
               </Fragment>
             );
           })}

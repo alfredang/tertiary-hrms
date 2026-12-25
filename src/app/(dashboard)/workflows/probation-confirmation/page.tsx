@@ -14,6 +14,6 @@ export default async function ProbationConfirmationPage({ searchParams }: { sear
   const who = await getWorkflowAdmin();
   if (!who.allowed) redirect("/dashboard");
   const { tab } = await searchParams;
-  const [executions, status] = await Promise.all([loadWorkflowExecutions("probation-confirmation"), loadFlowStatus()]);
+  const [executions, status] = await Promise.all([loadWorkflowExecutions("probation-confirmation"), loadFlowStatus("probation-confirmation")]);
   return <WorkflowView id="probation-confirmation" initialTab={tab === "execution" ? "execution" : "workflow"} executions={executions} status={status} />;
 }

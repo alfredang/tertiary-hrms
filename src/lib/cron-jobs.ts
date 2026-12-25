@@ -31,7 +31,7 @@ export const BUILT_IN_CRON_JOBS: BuiltInCronJob[] = [
     id: "timesheet-reminder",
     name: "Timesheet Reminder",
     description:
-      "Sends a 5:30 PM reminder on weekends and public holidays to employees who haven't submitted their hours yet. Only non-official workdays require timesheet submission. Off In Lieu days are credited after admin approval.",
+      "Sends a 5:30 PM reminder on weekends and public holidays to employees who haven't submitted their hours yet. Only non-official workdays require timesheet submission. Only a public holiday worked on a normal working day earns Off In Lieu, after admin approval.",
     schedule: "Daily at 17:30 SGT",
     cron: "30 9 * * *",
     method: "GET",

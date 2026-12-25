@@ -11,6 +11,8 @@ const SYSTEM_CHIP: Record<FlowSystem, string> = {
   Schedule: "bg-gray-900 text-gray-300",
   Email: "bg-green-900 text-green-200",
   Director: "bg-amber-900 text-amber-200",
+  Drive: "bg-gray-900 text-gray-300",
+  QuickBooks: "bg-green-900 text-green-200",
 };
 const ROW = "grid gap-3 md:grid-cols-[minmax(0,1fr)_3rem_minmax(0,1fr)]";
 

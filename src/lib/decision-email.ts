@@ -11,6 +11,7 @@ import { getCompanyBranding } from "@/lib/company-settings";
 import { getBaseUrl } from "@/lib/webhooks";
 import { staffAlertCc } from "@/lib/admin-alerts";
 import { isDemoEmail } from "@/lib/demo-guard";
+import { logRequestEmail } from "@/lib/request-email-log";
 import { escapeHtml as esc, type ResultSummary } from "@/lib/approval-result";
 import { loadLeaveSummary, loadExpenseSummary, loadTimeOffSummary } from "@/lib/approval-summaries";
 import { timeOffReasonLabel, timeOffWhen, isOffDay } from "@/lib/time-off";
@@ -140,9 +141,9 @@ async function deliver(args: {
   decision: Decision;
   rows: Array<{ label: string; value: string }>;
   summary: ResultSummary | null;
-}): Promise<void> {
+}): Promise<boolean> {
   const to = args.to?.trim();
-  if (!to || isDemoEmail(to)) return;
+  if (!to || isDemoEmail(to)) return false;
   const [{ subject, body }, branding] = await Promise.all([
     renderEmail(args.templateKey, args.vars),
     getCompanyBranding().catch(() => null),
@@ -157,6 +158,7 @@ async function deliver(args: {
     siteUrl: getBaseUrl(),
   });
   await sendEmail({ to, cc: staffAlertCc(to), subject, html });
+  return true;
 }
 
 const approverLabel = (o: DecisionOptions) => o.approverName?.trim() || "HR";
@@ -183,7 +185,7 @@ export async function sendLeaveDecisionEmail(leaveRequestId: string, decision: D
       { label: decision === "APPROVED" ? "Approved by" : "Decided by", value: approverLabel(opts) },
       ...(comment ? [{ label: decision === "APPROVED" ? "Note" : "Reason given", value: comment }] : []),
     ];
-    await deliver({
+    const sent = await deliver({
       to: leave.employee.user?.email || leave.employee.email,
       templateKey: decision === "APPROVED" ? "LEAVE_APPROVED" : "LEAVE_REJECTED",
       vars: {
@@ -199,8 +201,10 @@ export async function sendLeaveDecisionEmail(leaveRequestId: string, decision: D
       rows,
       summary,
     });
+    if (sent) await logRequestEmail("LeaveRequest", leaveRequestId, "DECISION", true);
   } catch (err) {
     console.error(`Leave decision email failed for ${leaveRequestId}:`, err);
+    await logRequestEmail("LeaveRequest", leaveRequestId, "DECISION", false);
   }
 }
 
@@ -218,7 +222,7 @@ export async function sendExpenseDecisionEmail(claimId: string, decision: Decisi
     const summary = await loadExpenseSummary(claim.employeeId, claim.expenseDate.getUTCFullYear());
     const comment = opts.comment?.trim();
     const amount = formatCurrency(Number(claim.amount));
-    await deliver({
+    const sent = await deliver({
       to: claim.employee.user?.email || claim.employee.email,
       templateKey: decision === "APPROVED" ? "EXPENSE_APPROVED" : "EXPENSE_REJECTED",
       vars: {
@@ -242,8 +246,10 @@ export async function sendExpenseDecisionEmail(claimId: string, decision: Decisi
       ],
       summary,
     });
+    if (sent) await logRequestEmail("ExpenseClaim", claimId, "DECISION", true);
   } catch (err) {
     console.error(`Expense decision email failed for ${claimId}:`, err);
+    await logRequestEmail("ExpenseClaim", claimId, "DECISION", false);
   }
 }
 
@@ -261,7 +267,7 @@ export async function sendTimeOffDecisionEmail(requestId: string, decision: Deci
     const summary = await loadTimeOffSummary(req.employeeId, req.date);
     const comment = opts.comment?.trim();
     const date = prettyDate(req.date);
-    await deliver({
+    const sent = await deliver({
       to: req.employee.user?.email || req.employee.email,
       templateKey: decision === "APPROVED" ? "TIME_OFF_APPROVED" : "TIME_OFF_REJECTED",
       vars: {
@@ -287,8 +293,10 @@ export async function sendTimeOffDecisionEmail(requestId: string, decision: Deci
       ],
       summary,
     });
+    if (sent) await logRequestEmail("TimeOffRequest", requestId, "DECISION", true);
   } catch (err) {
     console.error(`Time-off decision email failed for ${requestId}:`, err);
+    await logRequestEmail("TimeOffRequest", requestId, "DECISION", false);
   }
 }
 
@@ -345,7 +353,9 @@ export async function sendPaybackDecisionEmail(paybackId: string, decision: Deci
       subject: approved ? "Your No Pay Leave payback was approved" : "Your No Pay Leave payback was not approved",
       html,
     });
+    await logRequestEmail("NplPayback", paybackId, "DECISION", true);
   } catch (err) {
     console.error(`Payback decision email failed for ${paybackId}:`, err);
+    await logRequestEmail("NplPayback", paybackId, "DECISION", false);
   }
 }

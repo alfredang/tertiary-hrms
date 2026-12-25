@@ -12,6 +12,9 @@ import {
 } from "@/lib/claude-parse-statement";
 import { prisma } from "@/lib/prisma";
 import { uploadFileToDrive } from "@/lib/google-drive";
+import { callerName } from "@/lib/pay-edit-gate";
+import { BANK_IMPORT_JOB } from "@/lib/job-workflow-rule";
+import { startUploadRun, updateUploadRun } from "@/lib/upload-run-log";
 
 async function archiveStatement(buffer: Buffer, originalName: string): Promise<void> {
   try {
@@ -51,6 +54,10 @@ export async function POST(req: NextRequest) {
   const buffer = Buffer.from(await file.arrayBuffer());
   const name = file.name.toLowerCase();
 
+  // One run on the Execution tab of the Bank Statement Import workflow; the save (transactions route) finishes it.
+  const runId = await startUploadRun(BANK_IMPORT_JOB, { stage: "read", file: file.name, by: await callerName() });
+  const failRun = (error: string) => updateUploadRun(BANK_IMPORT_JOB, runId, { status: "FAILED", error });
+
   // Archive locally (non-blocking).
   await archiveStatement(buffer, file.name);
 
@@ -78,6 +85,7 @@ export async function POST(req: NextRequest) {
       // 1. Deterministic local parse — instant, exact numeric/date fidelity.
       const rows = await parseExcelStatement(buffer);
       if (rows.length === 0) {
+        await failRun("No transactions found in the workbook.");
         return NextResponse.json(
           { error: "No transactions found in the workbook." },
           { status: 400 },
@@ -87,7 +95,9 @@ export async function POST(req: NextRequest) {
       const debits = rows.length - credits;
       const driveResult = await driveUploadPromise;
       const driveWarning = "error" in driveResult ? driveResult.error : undefined;
+      await updateUploadRun(BANK_IMPORT_JOB, runId, { details: { stage: "save", count: rows.length, drive: !driveWarning, ...(driveWarning ? { driveError: driveWarning } : {}) } });
       return NextResponse.json({
+        runId,
         transactions: rows,
         count: rows.length,
         credits,
@@ -98,6 +108,7 @@ export async function POST(req: NextRequest) {
         driveWarning,
       });
     }
+    await failRun("Unsupported file: only .xlsx and .xls are accepted.");
     return NextResponse.json(
       {
         error:
@@ -108,6 +119,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Statement parse failed", err);
     const msg = err instanceof Error ? err.message : "Unknown error";
+    await failRun(msg);
     return NextResponse.json({ error: `Failed to read statement: ${msg}` }, { status: 400 });
   }
 }

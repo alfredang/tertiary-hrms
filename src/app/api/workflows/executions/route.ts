@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
   const workflow = req.nextUrl.searchParams.get("workflow");
   if (!isWorkflowId(workflow)) return NextResponse.json({ error: "Unknown workflow." }, { status: 400 });
   try {
-    const [executions, status] = await Promise.all([loadWorkflowExecutions(workflow), loadFlowStatus()]);
+    const [executions, status] = await Promise.all([loadWorkflowExecutions(workflow), loadFlowStatus(workflow)]);
     return NextResponse.json({ executions, status });
   } catch (err) {
     console.error("[workflow-executions] load failed:", err);

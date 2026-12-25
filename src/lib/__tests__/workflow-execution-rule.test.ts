@@ -3,6 +3,7 @@ import {
   flowStatus, formatDuration, formatWhen, payslipItem, payslipRun, probationItem, probationRun, settleSteps, sortExecutions,
   type PayslipItem, type ProbationItem, type RunRow,
 } from "@/lib/workflow-execution-rule";
+import { payrollRun } from "@/lib/job-workflow-rule";
 import { WORKFLOWS } from "@/lib/workflow-flows";
 
 const at = (s: string) => new Date(s);
@@ -74,10 +75,11 @@ describe("runs", () => {
     expect(probationRun(going, at("2026-12-30T03:00:00Z"))?.status).toBe("failed");
   });
   it("reads the payroll and payslip-email lines of the roll-up", () => {
-    const pay = payslipRun(run({ details: { payroll: "November 2026: 5 base-salary payslips created" } }));
-    expect(pay).toMatchObject({ title: "Month-end payroll", status: "completed" });
-    expect(states(pay)).toEqual(["completed", "completed", "skipped"]);
-    expect(pay?.steps[1].detail).toBe("November 2026: 5 base-salary payslips created");
+    const payroll = run({ details: { payroll: "November 2026: 5 base-salary payslips created" } });
+    expect(payslipRun(payroll)).toBeNull(); // Month-End Payroll is a workflow of its own.
+    const pay = payrollRun(payroll);
+    expect(pay).toMatchObject({ title: "Payroll: November 2026", status: "completed" });
+    expect(pay?.steps[2].detail).toBe("November 2026: 5 base-salary payslips created");
     const mail = payslipRun(run({ details: { payroll: "skipped (not the 1st–3rd)", payslipEmails: "December 2026: 12 sent, 0 already sent, 1 failed", payslipEmailFailed: ["A"] } }));
     expect(mail).toMatchObject({ title: "Payslip emails", status: "failed" });
   });

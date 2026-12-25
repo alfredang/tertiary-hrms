@@ -39,6 +39,7 @@ async function attachmentFromLocalUrl(
 
 import { isDemoEmail, isDemoEmployee } from "./demo-guard";
 import { ADMIN_EMAIL_CC, ADMIN_EMAIL_TO } from "./admin-alerts";
+import { logRequestEmail, type RequestEntity } from "./request-email-log";
 
 const APPROVAL_TOKEN_TTL_DAYS = 14;
 
@@ -128,6 +129,17 @@ function buildActionButtonsHtml(approveUrl: string, declineUrl: string): string 
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0;"><tr><td style="padding-right:10px;"><a href="${approveUrl}" style="display:inline-block;background:#16A34A;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;">Approve</a></td><td><a href="${declineUrl}" style="display:inline-block;background:#DC2626;color:#ffffff;padding:11px 28px;border-radius:6px;font-weight:600;text-decoration:none;font-family:Arial,sans-serif;font-size:14px;">Decline</a></td></tr></table>`;
 }
 
+/** Send, and keep on record whether it went out. A failure is still thrown to the caller. */
+async function sendLogged(entity: RequestEntity, id: string, send: () => Promise<unknown>): Promise<void> {
+  try {
+    await send();
+  } catch (err) {
+    await logRequestEmail(entity, id, "APPROVAL", false);
+    throw err;
+  }
+  await logRequestEmail(entity, id, "APPROVAL", true);
+}
+
 async function issueToken(kind: "LEAVE" | "EXPENSE" | "TIME_OFF" | "NPL_PAYBACK", targetId: string): Promise<string> {
   const token = generateEndpointToken();
   const expiresAt = new Date(Date.now() + APPROVAL_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
@@ -181,7 +193,7 @@ export async function sendLeaveApprovalEmail(args: {
   const { to, cc } = await getApproverEmails();
   const attachment = await attachmentFromLocalUrl(args.documentUrl, args.documentFileName);
   const attachments = attachment ? [attachment] : undefined;
-  await Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc, attachments })));
+  await sendLogged("LeaveRequest", args.leaveRequestId, () => Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc, attachments }))));
 }
 
 export async function sendExpenseApprovalEmail(args: {
@@ -226,7 +238,7 @@ export async function sendExpenseApprovalEmail(args: {
   const { to, cc } = await getApproverEmails();
   const attachment = await attachmentFromLocalUrl(args.receiptUrl, args.receiptFileName);
   const attachments = attachment ? [attachment] : undefined;
-  await Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc, attachments })));
+  await sendLogged("ExpenseClaim", args.expenseClaimId, () => Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc, attachments }))));
 }
 
 function formatDateDisplay(dateStr: string): string {
@@ -286,7 +298,7 @@ export async function sendTimeOffApprovalEmail(args: {
   });
 
   const { to, cc } = await getApproverEmails();
-  await Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc })));
+  await sendLogged("TimeOffRequest", args.timeOffRequestId, () => Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc }))));
 }
 
 /**
@@ -334,7 +346,7 @@ export async function sendPaybackApprovalEmail(args: {
   });
   const subject = `Approval for No Pay Leave payback from ${args.employeeName} — worked ${formatDateDisplay(args.workDate)}`;
   const { to, cc } = await getApproverEmails();
-  await Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc })));
+  await sendLogged("NplPayback", args.paybackId, () => Promise.all(to.map((recipient) => sendEmail({ to: recipient, subject, html, cc }))));
 }
 
 /**

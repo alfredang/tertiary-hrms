@@ -37,6 +37,7 @@ interface ParsedRow {
 }
 
 interface ParseResult {
+  runId?: string | null;
   cpfSubmissionNo: string | null;
   companyName: string | null;
   month: number;
@@ -134,6 +135,7 @@ export function CpfSubmissionUpload({ onProcessed }: { onProcessed?: () => void 
           month: parsed.month,
           year: parsed.year,
           overwrite: true,
+          runId: parsed.runId,
           cpfSubmissionFileId: parsed.driveFileId,
           rows: matched.map((r) => ({
             employeeId: r.employeeId,

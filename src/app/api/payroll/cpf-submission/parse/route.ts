@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requirePayEditor } from "@/lib/pay-edit-gate";
+import { callerName, requirePayEditor } from "@/lib/pay-edit-gate";
+import { CPF_UPLOAD_JOB } from "@/lib/job-workflow-rule";
+import { startUploadRun, updateUploadRun } from "@/lib/upload-run-log";
 import { uploadPdfToFolder } from "@/lib/drive";
 import { CPF_FILE_TAG, cpfFileName } from "@/lib/cpf-submission-files";
 import {
@@ -19,6 +21,8 @@ async function isAuthorized(): Promise<boolean> {
 }
 
 export async function POST(req: NextRequest) {
+  // The upload is one run on the Execution tab of the CPF Submission workflow; the apply route finishes it.
+  let runId: string | null = null;
   try {
     if (!(await isAuthorized())) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -31,7 +35,9 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer());
+    runId = await startUploadRun(CPF_UPLOAD_JOB, { stage: "read", file: file.name, by: await callerName() });
     if (buffer.subarray(0, 4).toString("latin1") !== "%PDF") {
+      await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "FAILED", error: "Not a PDF file." });
       return NextResponse.json(
         { error: "Unsupported file. Upload the CPF EZPay PDF statement." },
         { status: 400 },
@@ -44,6 +50,8 @@ export async function POST(req: NextRequest) {
       // Only used when the statement cannot be read by rule.
       getAuthToken: getClaudeAuthToken,
     });
+
+    await updateUploadRun(CPF_UPLOAD_JOB, runId, { details: { stage: "file", month: submission.month, year: submission.year, total: submission.employees.length } });
 
     // Archive the statement to the shared CPF Drive folder BEFORE any payroll
     // is written — the filed statement must be on record, so a failed archive
@@ -61,6 +69,7 @@ export async function POST(req: NextRequest) {
       driveFileId = uploaded.id;
     } catch (err) {
       console.error("CPF statement Drive upload failed:", err);
+      await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "FAILED", error: err instanceof Error ? err.message : "Drive upload failed" });
       return NextResponse.json(
         {
           error:
@@ -101,7 +110,15 @@ export async function POST(req: NextRequest) {
       };
     });
 
+    const matched = rows.filter((r) => r.employeeId).length;
+    await updateUploadRun(CPF_UPLOAD_JOB, runId, {
+      details: { stage: matched ? "write" : "match", matched, unmatched: rows.filter((r) => !r.employeeId).map((r) => r.name) },
+      // With nobody matched the screen stops here, so nothing else would close the run.
+      ...(matched ? {} : { status: "FAILED" as const, error: "Nobody on the statement was matched to the HRMS." }),
+    });
+
     return NextResponse.json({
+      runId,
       cpfSubmissionNo: submission.cpfSubmissionNo,
       companyName: submission.companyName,
       month: submission.month,
@@ -127,6 +144,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Error parsing CPF submission:", error);
+    await updateUploadRun(CPF_UPLOAD_JOB, runId, { status: "FAILED", error: error instanceof Error ? error.message : "The statement could not be read." });
     return NextResponse.json(
       {
         error:

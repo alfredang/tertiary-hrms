@@ -5,6 +5,8 @@ import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { hasAdminAccess } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 import { computeDedupeKey } from "@/lib/parse-excel-statement";
+import { BANK_IMPORT_JOB } from "@/lib/job-workflow-rule";
+import { updateUploadRun } from "@/lib/upload-run-log";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No transactions to save" }, { status: 400 });
   }
 
+  try {
+    return await saveTransactions(rows, body?.runId, userId);
+  } catch (err) {
+    await updateUploadRun(BANK_IMPORT_JOB, body?.runId, { status: "FAILED", error: err instanceof Error ? err.message : "The transactions could not be saved." });
+    throw err;
+  }
+}
+
+async function saveTransactions(rows: any[], runId: unknown, userId: string | null) {
   const batchId = randomUUID();
   const seen = new Set<string>();
   const data = [];
@@ -139,6 +150,8 @@ export async function POST(req: NextRequest) {
     remarks: e.remarks ?? "",
     direction: e.direction,
   }));
+
+  await updateUploadRun(BANK_IMPORT_JOB, runId, { status: "SUCCESS", details: { saved: result.count, skipped: existingKeys.size, verified, batchId } });
 
   return NextResponse.json({
     submitted: data.length,

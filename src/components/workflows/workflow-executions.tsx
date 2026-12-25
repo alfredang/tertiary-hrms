@@ -128,7 +128,7 @@ export function WorkflowExecutions({ list, problem, loading, onRefresh }: {
                         {EXECUTION_STATUS_LABELS[e.status]}
                       </span>
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="allow-wrap min-w-[14rem] px-3 py-2">
                       <button type="button" aria-expanded={isOpen} onClick={(ev) => { ev.stopPropagation(); toggle(); }} className="font-semibold text-white hover:underline">
                         <span aria-hidden="true" className="text-gray-400">{isOpen ? "▾ " : "▸ "}</span>{e.title}
                       </button>
@@ -157,7 +157,7 @@ export function WorkflowExecutions({ list, problem, loading, onRefresh }: {
                         <ol className="flex flex-wrap gap-x-2 gap-y-3">
                           {e.steps.map((s, i) => <StepBox key={i} step={s} no={i + 1} last={i === e.steps.length - 1} />)}
                         </ol>
-                        {e.href && <Link href={e.href} className="mt-3 inline-block text-xs font-semibold text-blue-400 hover:underline">Open the person&apos;s page</Link>}
+                        {e.href && <Link href={e.href} className="mt-3 inline-block text-xs font-semibold text-blue-400 hover:underline">{e.hrefLabel ?? "Open the person's page"}</Link>}
                       </td>
                     </tr>
                   )}

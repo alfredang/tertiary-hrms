@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/send-email";
 import { staffAlertCc } from "@/lib/admin-alerts";
+import { withCronRun } from "@/lib/cron-runs";
 
 // Runs at 09:30 UTC = 5:30 PM SGT, every day
 // Schedule in Coolify: 30 9 * * *
@@ -15,6 +16,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Logged for the Execution tab of the Off Day Hours Reminder workflow.
+  try {
+    return NextResponse.json(await withCronRun("timesheet-reminder", sendReminders));
+  } catch (err) {
+    console.error("[timesheet-reminder] failed:", err);
+    return NextResponse.json({ ok: false, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+  }
+}
+
+async function sendReminders(): Promise<Record<string, unknown>> {
   // Derive today's date in SGT (UTC+8)
   const nowUTC = Date.now();
   const sgtMs = nowUTC + 8 * 60 * 60 * 1000;
@@ -36,13 +47,15 @@ export async function GET(req: NextRequest) {
   const isNonWorkDay = isWeekend || !!holiday;
 
   if (!isNonWorkDay) {
-    return NextResponse.json({ ok: true, skipped: "weekday — no reminder needed" });
+    return { ok: true, skipped: "weekday — no reminder needed" };
   }
 
   const settings = await prisma.companySettings.findUnique({ where: { id: "company_settings" } });
   const companyName = settings?.name || "TIA HRMS";
   const siteUrl = process.env.NEXT_PUBLIC_APP_URL || "";
   const dayLabel = holiday ? `Public Holiday (${holiday.name})` : "Weekend";
+  // Only a public holiday on the person's own working day earns Off In Lieu, never a weekend (Alfred, 27 Nov 2026; src/lib/off-in-lieu.ts).
+  const offInLieu = holiday ? "A public holiday worked on one of your normal working days earns Off In Lieu, after admin approval." : "";
 
   // Fetch all active employees who haven't submitted hours for today
   const employees = await prisma.employee.findMany({
@@ -90,7 +103,7 @@ export async function GET(req: NextRequest) {
           data: {
             userId: emp.user.id,
             title: "Working today? Log your hours",
-            message: `Today (${todayKey}) is a ${dayLabel}. If you are working, log your hours before 11:30 PM to earn Off In Lieu.`,
+            message: `Today (${todayKey}) is a ${dayLabel}. If you are working, log your hours before 11:30 PM.${offInLieu ? ` ${offInLieu}` : ""}`,
             type: "TIMESHEET_REMINDER",
             link: "/timesheet",
           },
@@ -102,17 +115,17 @@ export async function GET(req: NextRequest) {
       await sendEmail({
         to: toEmail,
         cc: staffAlertCc(toEmail),
-        subject: `Are you working today? Log your hours for Off In Lieu - ${companyName}`,
+        subject: `Are you working today? Log your hours - ${companyName}`,
         html: `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1f2937;max-width:600px;">
 <p>Hi ${emp.name},</p>
-<p>Today (<strong>${todayKey}</strong>) is a <strong>${dayLabel}</strong>. If you are working today, please log your hours in TIA HRMS before <strong>11:30 PM SGT</strong> to earn Off In Lieu days.</p>
+<p>Today (<strong>${todayKey}</strong>) is a <strong>${dayLabel}</strong>. If you are working today, please log your hours in TIA HRMS before <strong>11:30 PM SGT</strong>.${offInLieu ? ` ${offInLieu}` : ""}</p>
 <p style="margin:20px 0;">
   <a href="${siteUrl}/timesheet"
      style="display:inline-block;background:#2563eb;color:#ffffff;padding:11px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-family:Arial,sans-serif;">
     Log Hours
   </a>
 </p>
-<p style="color:#6b7280;font-size:12px;">If you are not working today, please ignore this reminder. Off In Lieu days are credited after admin approval.</p>
+<p style="color:#6b7280;font-size:12px;">If you are not working today, please ignore this reminder.</p>
 <p>- ${companyName}</p>
 </div>`,
       });
@@ -125,7 +138,7 @@ export async function GET(req: NextRequest) {
   }
 
   console.log(`[timesheet-reminder] ${todayKey}: sent=${sent}, skipped=${skipped}, noEmail=${noEmail}, errors=${emailErrors.length}`);
-  return NextResponse.json({
+  return {
     ok: true,
     date: todayKey,
     dayLabel,
@@ -133,5 +146,5 @@ export async function GET(req: NextRequest) {
     skipped,
     noEmail,
     ...(emailErrors.length > 0 ? { emailErrors } : {}),
-  });
+  };
 }

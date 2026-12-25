@@ -36,7 +36,7 @@ export default async function MonthlyPayslipPage({ searchParams }: { searchParam
 
   const [executions, status, payslips] = await Promise.all([
     loadWorkflowExecutions("monthly-payslip"),
-    loadFlowStatus(),
+    loadFlowStatus("monthly-payslip"),
     prisma.payslip.findMany({
     where: { payPeriodStart: monthRange(m, year) },
     select: {
