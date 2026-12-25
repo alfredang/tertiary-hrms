@@ -11,7 +11,7 @@
 A comprehensive, AI-powered Human Resource Management System built for **Tertiary Infotech Academy Pte Ltd**. A Next.js web application with role-based access control, employee management, leave tracking with monthly accrual proration, payroll processing with Singapore CPF calculations, expense claims, Google OAuth, and an intelligent AI chatbot assistant.
 
 <p align="center">
-  <a href="https://hrms.tertiaryinfo.tech"><strong>Live Demo</strong></a> ·
+  <a href="https://hrms.tertiaryinfotech.com"><strong>Live Demo</strong></a> ·
   <a href="https://alfredang.github.io/tertiary-hrms/"><strong>Documentation</strong></a> ·
   <a href="https://github.com/alfredang/tertiary-hrms/issues"><strong>Report Bug</strong></a>
 </p>
@@ -595,7 +595,7 @@ tertiary-hrms/
 
 ### Web (Coolify — Self-Hosted)
 
-Deployed on Coolify with Traefik reverse proxy at [https://hrms.tertiaryinfo.tech](https://hrms.tertiaryinfo.tech). Auto-deploys on `git push` to `main`. Database is PostgreSQL on Coolify.
+Deployed on Coolify with Traefik reverse proxy at [https://hrms.tertiaryinfotech.com](https://hrms.tertiaryinfotech.com). Auto-deploys on `git push` to `main`. Database is PostgreSQL on Coolify.
 
 **Schema changes** are not applied by the build — run `npm run db:push` against the production database when a deploy includes a Prisma schema change.
 
@@ -618,7 +618,7 @@ Coolify keeps the previous version running when a deploy fails, so the live site
 
 ## Links
 
-- **Live (Coolify)**: [https://hrms.tertiaryinfo.tech](https://hrms.tertiaryinfo.tech)
+- **Live (Coolify)**: [https://hrms.tertiaryinfotech.com](https://hrms.tertiaryinfotech.com)
 - **Documentation**: [https://alfredang.github.io/tertiary-hrms/](https://alfredang.github.io/tertiary-hrms/)
 - **Repository**: [https://github.com/alfredang/tertiary-hrms](https://github.com/alfredang/tertiary-hrms)
 

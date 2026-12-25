@@ -46,7 +46,7 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
     tone: { bar: "bg-emerald-500", text: "text-emerald-400", soft: "bg-emerald-500/10", border: "border-emerald-500/40" },
     members: [
       person("E0008", "Sylvia Tan", "Finance Executive"),
-      person("E0012", "Nur Zulaikha", "Finance"),
+      person("E0012", "Nur Zulaikha", "Finance Executive"),
       person("E0011", "Kandasamy Lakshaya", "Finance Executive"),
       person("E10001", "Deepa Arumugam", "AI Finance"),
       person("E0006", "Jasmine Sho", "Accountant"),
@@ -61,9 +61,9 @@ export const ORG_DEPARTMENTS: OrgDepartmentSpec[] = [
     members: [
       person("E10000", "Danny Choy", "AI Operations"),
       person("E10001", "Deepa Arumugam", "AI Operations"),
+      person("E0009", "Marcus Woon", "IT Support"),
       person("I0004", "Femina Jasmin", "AI Engineer"),
       person("I0002", "Amanda Halim", "AI Engineer"),
-      person("E0009", "Marcus Woon", "IT Support"),
       agent("Kael", "Operation", "OpenClaw", "Hostinger VPS 2"),
       agent("Jarvis", "Operation", "Hermes Agent", "Hostinger VPS 1"),
     ],
