@@ -14,7 +14,7 @@ export function SendPayslipsButton({ month, employeeId, resend, label, disabled 
   const [note, setNote] = useState<string | null>(null);
 
   async function send() {
-    if (resend && !window.confirm("Email this payslip again to the person, Cc the directors?")) return;
+    if (resend && !window.confirm("Email this payslip again to the person, Bcc the directors?")) return;
     setBusy(true);
     setNote(null);
     try {
@@ -25,7 +25,7 @@ export function SendPayslipsButton({ month, employeeId, resend, label, disabled 
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Could not send.");
-      setNote(`${j.sent} sent${j.failed?.length ? `, ${j.failed.length} failed (${j.failed.join(", ")})` : ""}`);
+      setNote(`${j.sent} sent${j.held?.length ? `, ${j.held.length} held: ${j.held.join("; ")}` : ""}${j.failed?.length ? `, ${j.failed.length} failed (${j.failed.join(", ")})` : ""}`);
       router.refresh();
     } catch (e) {
       setNote(e instanceof Error ? e.message : "Could not send.");

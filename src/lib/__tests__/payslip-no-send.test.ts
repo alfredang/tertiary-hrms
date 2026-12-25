@@ -8,7 +8,7 @@ import { join } from "path";
  * the apps to view and download it (/api/payroll/payslip/[id]/pdf builds it on request).
  *
  * ONE exception (Alfred, 17 Dec 2026): the Monthly Payslip workflow, src/lib/monthly-payslip-email.ts,
- * emails each person their own payslip after payroll, Cc the directors, with the NRIC masked.
+ * emails each person their own payslip after payroll, Bcc the directors, with the NRIC masked.
  * No other file may send one.
  */
 const MONTHLY_EMAIL = "src/lib/monthly-payslip-email.ts";
@@ -43,7 +43,7 @@ describe("payslips are never sent out", () => {
     expect(users.map(rel).sort()).toEqual(["src/app/api/payroll/payslip/[id]/pdf/route.ts", MONTHLY_EMAIL]);
   });
 
-  it("the monthly email sends each person their own payslip, Cc the directors, NRIC masked", () => {
+  it("the monthly email sends each person their own payslip, Bcc the directors, NRIC masked", () => {
     const src = readFileSync(join(process.cwd(), MONTHLY_EMAIL), "utf8");
     expect(src).toContain("monthlyPayslipRecipients(e.email)");
     expect(src).toContain("buildPayslipPdfBuffer(p.id)"); // no fullNric: masked

@@ -135,17 +135,21 @@ export async function sendEmail({
   subject,
   html,
   cc,
+  bcc,
   attachments,
 }: {
   to: string;
   subject: string;
   html: string;
   cc?: string | string[];
+  /** Gets the email without the others seeing it (Gmail takes the Bcc line out of what is delivered). */
+  bcc?: string | string[];
   attachments?: EmailAttachment[];
 }) {
   const settings = await prisma.companySettings.findUnique({ where: { id: "company_settings" } });
   const companyName = settings?.name || "TIA HRMS";
   const ccList = Array.isArray(cc) ? cc : cc ? [cc] : [];
+  const bccList = Array.isArray(bcc) ? bcc : bcc ? [bcc] : [];
 
   // ── Try SMTP first (if configured); fall back to Gmail OAuth on failure ──
   const smtp = await getSmtpTransport();
@@ -156,6 +160,7 @@ export async function sendEmail({
         from: `${companyName} <${fromAddr}>`,
         to,
         cc: ccList.length ? ccList.join(", ") : undefined,
+        bcc: bccList.length ? bccList.join(", ") : undefined,
         subject,
         html,
         attachments: attachments?.map((a) => ({
@@ -187,6 +192,7 @@ export async function sendEmail({
       `From: ${companyName} <${senderEmail}>`,
       `To: ${to}`,
       ...(ccList.length ? [`Cc: ${ccList.join(", ")}`] : []),
+      ...(bccList.length ? [`Bcc: ${bccList.join(", ")}`] : []),
       `Subject: ${encodeHeader(subject)}`,
       "MIME-Version: 1.0",
       "Content-Type: text/html; charset=utf-8",
@@ -199,6 +205,7 @@ export async function sendEmail({
       `From: ${companyName} <${senderEmail}>`,
       `To: ${to}`,
       ...(ccList.length ? [`Cc: ${ccList.join(", ")}`] : []),
+      ...(bccList.length ? [`Bcc: ${bccList.join(", ")}`] : []),
       `Subject: ${encodeHeader(subject)}`,
       "MIME-Version: 1.0",
       `Content-Type: multipart/mixed; boundary="${boundary}"`,

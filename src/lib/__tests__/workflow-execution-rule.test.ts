@@ -83,6 +83,9 @@ describe("runs", () => {
     expect(pay?.steps[2].detail).toBe("November 2026: 5 base-salary payslips created");
     const mail = payslipRun(run({ details: { payroll: "skipped (not the 1st–3rd)", payslipEmails: "December 2026: 12 sent, 0 already sent, 1 failed", payslipEmailFailed: ["A"] } }));
     expect(mail).toMatchObject({ title: "Payslip emails", status: "failed" });
+    const held = payslipRun(run({ details: { payslipEmails: "December 2026: 12 sent, 0 already sent, 1 held", payslipEmailHeld: ["A: not on the CPF statement"] } }));
+    expect(held?.steps.map((s) => s.status)).toEqual(["completed", "failed", "completed"]);
+    expect(held?.steps[1].detail).toContain("A: not on the CPF statement");
   });
   it("logs a send by hand", () => {
     const sent = payslipRun(run({ jobId: "monthly-payslip-send", trigger: "MANUAL", details: { month: "December 2026", sent: 2, failed: [], by: "Alfred Ang" } }));

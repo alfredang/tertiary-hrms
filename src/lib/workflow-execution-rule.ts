@@ -219,6 +219,13 @@ export const sgtDate = (d: Date) => Number(sgtDayKey(d).slice(8));
 /** A roll-up line, or null when the roll-up had nothing to do for it that day ("skipped (…)"). */
 export const activeLine = (v: unknown): string | null => (typeof v === "string" && !v.startsWith("skipped") ? v : null);
 
+/** Payslips held back because payroll did not tally them with CPF. No step for a run from before the check, or with nothing due. */
+function heldFact(v: unknown): StepFact[] {
+  if (!Array.isArray(v)) return [];
+  const held = strings(v);
+  return [{ name: "Tallied with the CPF statement?", failed: held.length > 0 && `${held.length} held, not emailed: ${held.join("; ")}`, done: true, detail: "Every payslip due tallies" }];
+}
+
 /** One payslip mailing run. Null on the days there is nothing to send. Making the payslips: payrollRun(). */
 export function payslipRun(r: RunRow, now: Date = new Date()): WorkflowExecution | null {
   const d = runDetails(r);
@@ -228,11 +235,12 @@ export function payslipRun(r: RunRow, now: Date = new Date()): WorkflowExecution
     const fact = startFact(r, now);
     const steps = settleSteps([
       { ...fact, name: "Send clicked" },
+      ...heldFact(d.held),
       {
         name: "Email the payslips",
         failed: failed.length > 0 && `${sent} sent, ${failed.length} failed: ${failed.join(", ")}`,
         done: sent > 0 && r.finishedAt,
-        skipped: r.status === "SUCCESS" && "Nothing left to send",
+        skipped: r.status === "SUCCESS" && (strings(d.held).length ? "Nothing else to send" : "Nothing left to send"),
         detail: `${sent} sent`,
       },
     ]);
@@ -250,6 +258,7 @@ export function payslipRun(r: RunRow, now: Date = new Date()): WorkflowExecution
   const failedNames = strings(d.payslipEmailFailed);
   const steps = settleSteps([
     startFact(r, now),
+    ...heldFact(d.payslipEmailHeld),
     { name: "Email the payslips", failed: emailFailed && `${emails}${failedNames.length ? `: ${failedNames.join(", ")}` : ""}`, done: !!emails, detail: emails },
   ]);
   return buildExecution({ id: `run:${r.id}`, title: "Payslip emails", trigger: runTrigger(r), kind: "run", startedAt: r.startedAt, finishedAt: r.finishedAt, steps, now });
@@ -351,8 +360,8 @@ export function payslipItem(p: PayslipItem, now: Date = new Date()): WorkflowExe
       name: "Email to the person",
       done: p.emailedAt,
       skipped: notSent,
-      failed: !p.emailedAt && !notSent && today > closes && `Not sent by ${prettyDay(closes)}. Send it from the Payslips table below.`,
-      detail: p.emailedAt ? "Payslip PDF and month summary, Cc the directors" : "The 08:30 run tries each morning",
+      failed: !p.emailedAt && !notSent && today > closes && `Not sent by ${prettyDay(closes)}. If it is held, upload the CPF statement first; then send it from the Payslips table below.`,
+      detail: p.emailedAt ? "Payslip PDF and month summary, Bcc the directors" : p.intern ? "The 08:30 run tries each morning" : "The 08:30 run sends it once payroll tallies with the CPF statement",
     },
   ]);
   return buildExecution({

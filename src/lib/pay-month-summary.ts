@@ -22,7 +22,7 @@ import { loadPaybackDays } from "@/lib/payroll-month-end";
 import { mustClockIn } from "@/lib/attendance-policy";
 import { getLeaveProfile, getNplStatus } from "@/lib/leave-allowance";
 import { leaveBalancePeriodWhere } from "@/lib/annual-leave-policy";
-import { buildLeaveBalanceView } from "@/lib/leave-balance-view";
+import { buildLeaveBalanceView, buildMonthEndBalanceView } from "@/lib/leave-balance-view";
 
 export { AL_CODE, INTERN_MC_REASON_PREFIX, monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
 export type { PayMonthRequest } from "@/lib/leave-month-figures";
@@ -74,8 +74,11 @@ export function parseMonth(value: string | null | undefined): { year: number; mo
   return month >= 1 && month <= 12 ? { year, month } : null;
 }
 
-/** The four figures for one person and month, from the database. Null when the person does not exist. */
-export async function loadPayMonthSummary(employeeId: string, year: number, month: number): Promise<PayMonthSummary | null> {
+/**
+ * The four figures for one person and month, from the database. Null when the person does not exist.
+ * `balancesAt`: "today" on the screens; "month-end" in the payslip email, which is about that month.
+ */
+export async function loadPayMonthSummary(employeeId: string, year: number, month: number, balancesAt: "today" | "month-end" = "today"): Promise<PayMonthSummary | null> {
   const employee = await prisma.employee.findUnique({
     where: { id: employeeId },
     select: { employmentType: true, user: { select: { roles: true } } },
@@ -95,7 +98,7 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
     loadPaybackDays(employeeId, month, year),
     prisma.timeOffRequest.findMany({ where: { employeeId, status: "APPROVED", date: day }, select: { date: true, hours: true } }),
     prisma.attendancePunch.findMany({ where: { employeeId, date: day }, select: { date: true, clockIn: true } }),
-    loadBalancesToday(employeeId),
+    loadBalances(employeeId, balancesAt === "month-end" ? { year, month } : null),
   ]);
   const leave = requests.map((r) => ({ code: r.leaveType.code, reason: r.reason, startDate: r.startDate, endDate: r.endDate, days: Number(r.days) }));
   const figures = payMonthLeaveFigures(leave, intern, month, year, holidays);
@@ -110,16 +113,18 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
   };
 }
 
-/** Today's balances (never throws: the month's figures still show if this fails). */
-async function loadBalancesToday(employeeId: string): Promise<PayMonthSummary["balances"]> {
+/** Balances today, or at the end of a month (never throws: the month's figures still show if this fails). */
+async function loadBalances(employeeId: string, monthEnd: { year: number; month: number } | null): Promise<PayMonthSummary["balances"]> {
   const empty = { annualLeave: null, annualLeaveWorking: null, noPayLeave: null, noPayLeaveCap: null, mc: null, offInLieu: null };
   try {
     const profile = await getLeaveProfile(employeeId);
+    // The last day of the month picks that year's rows; the 1st after it would pick the new year's.
+    const asOf = monthEnd ? new Date(monthEnd.year, monthEnd.month, 0) : new Date();
     const [rows, npl] = await Promise.all([
-      prisma.leaveBalance.findMany({ where: { employeeId, ...leaveBalancePeriodWhere() }, include: { leaveType: true } }),
-      getNplStatus(employeeId, profile).catch(() => null),
+      prisma.leaveBalance.findMany({ where: { employeeId, ...leaveBalancePeriodWhere(asOf) }, include: { leaveType: true } }),
+      getNplStatus(employeeId, profile, asOf).catch(() => null),
     ]);
-    const v = buildLeaveBalanceView(rows, profile, npl);
+    const v = monthEnd ? buildMonthEndBalanceView(rows, profile, npl, monthEnd.year, monthEnd.month) : buildLeaveBalanceView(rows, profile, npl);
     return {
       annualLeave: v.al?.balance ?? null,
       annualLeaveWorking: v.al

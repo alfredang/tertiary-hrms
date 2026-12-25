@@ -8,6 +8,7 @@ import { escapeHtml, notifyAdmins } from "@/lib/admin-alerts";
 import { listCpfSubmissionFiles } from "@/lib/cpf-submission-files";
 import { internPayslipFigures } from "@/lib/intern-pay";
 import { payMonthLeaveFigures } from "@/lib/leave-month-figures";
+import { payrollTallyDetails } from "@/lib/payroll-cpf-tally";
 
 /**
  * Payslip source rule (Alfred, 26 Nov 2026):
@@ -20,7 +21,8 @@ import { payMonthLeaveFigures } from "@/lib/leave-month-figures";
  *    base-salary payslip with CPF 0.
  * Runs on the 1st–3rd (SGT) for the month just ended, from the 08:30 SGT roll-up
  * (`monthEndPayroll`), and from the "Auto-Generate" button. It never overwrites a
- * payslip; a CPF upload afterwards replaces the base-salary ones (apply route,
+ * payslip. Then every staff payslip is tallied with the CPF statement (payroll-cpf-tally.ts; Alfred,
+ * 26 Dec 2026: CPF → Payroll → Payslip); one that does not tally is not emailed. A CPF upload afterwards replaces the base-salary ones (apply route,
  * overwrite: true). Income tax is 0 on every path, as on the CPF path.
  */
 
@@ -557,9 +559,10 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
   const target = monthEndTarget(now);
   if (!target) return { payroll: "skipped (not the 1st–3rd)" };
   const run = await generateBaseSalaryPayslips(target);
+  const tally = await payrollTallyDetails(target.month, target.year);
   let told: "sent" | "failed" | "nothing" = "nothing";
 
-  if (run.created > 0 || run.refreshed > 0 || run.staffNotOnCpf.length > 0 || run.problems.length > 0) {
+  if (run.created > 0 || run.refreshed > 0 || run.staffNotOnCpf.length > 0 || run.problems.length > 0 || tally.payrollTallyIssues.length > 0) {
     const label = `${MONTHS[target.month - 1]} ${target.year}`;
     const list = (title: string, items: string[]) =>
       items.length
@@ -567,18 +570,23 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
         : "";
     const sent = await notifyAdmins({
       title: `Payroll for ${label}`,
-      message: run.summary,
+      message: `${run.summary}. ${tally.payrollTally}`,
       type: "PAYROLL_MONTH_END",
       link: "/payroll",
       subject: `Payroll for ${label}: ${run.cpfUploaded ? "from the CPF statement" : "from base salary (no CPF statement uploaded)"}`,
       html:
         `<p>${escapeHtml(run.summary)}.</p>` +
+        `<p>${escapeHtml(tally.payrollTally)}.</p>` +
         (run.cpfUploaded
           ? ""
           : `<p>No CPF statement was uploaded for ${escapeHtml(label)}, so payslips were made from each person's base salary. ` +
             `Uploading the CPF statement on Payroll → CPF Submission replaces the staff payslips with the filed figures.</p>`) +
         list("Staff not on the CPF statement (no payslip made)", run.staffNotOnCpf) +
-        list("Needs attention", run.problems),
+        list("Needs attention", run.problems) +
+        list("Does not tally with the CPF statement (payslip not emailed)", tally.payrollTallyIssues) +
+        (tally.payrollTallyIssues.length
+          ? "<p>Compare the figures on Payroll → Process Payroll. Uploading the right statement again on Payroll → CPF Submission makes the staff payslips from it.</p>"
+          : ""),
     }).catch((err) => console.error("[payroll-month-end] admin notice failed:", err));
     told = sent && sent.emailed > 0 ? "sent" : "failed";
   }
@@ -593,5 +601,6 @@ export async function monthEndPayroll(now: Date = new Date()): Promise<Record<st
     payrollErrors: run.errors,
     payrollAttention: [...run.staffNotOnCpf.map((n) => `${n}: not on the CPF statement`), ...run.problems],
     payrollDirectorsTold: told,
+    ...tally,
   };
 }

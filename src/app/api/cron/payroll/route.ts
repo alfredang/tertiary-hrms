@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cronAuthError } from "@/lib/admin-alerts";
 import { withCronRun } from "@/lib/cron-runs";
 import { generateBaseSalaryPayslips, monthEndTarget } from "@/lib/payroll-month-end";
+import { payrollTallyDetails } from "@/lib/payroll-cpf-tally";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,7 @@ export async function GET(req: NextRequest) {
   try {
     const result = await withCronRun("monthly-payroll", async () => ({
       ...(await generateBaseSalaryPayslips(target)),
+      ...(await payrollTallyDetails(target.month, target.year)),
     }));
     return NextResponse.json(result);
   } catch (err) {

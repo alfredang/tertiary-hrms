@@ -26,6 +26,14 @@ describe("payroll", () => {
     expect(payrollRun(run(ROLLUP_JOB, { payroll: "skipped (not the 1st–3rd)" }), now)).toBeNull();
     expect(payrollRun(run(ROLLUP_JOB, null, { status: "FAILED", error: "x" }), now)?.status).toBe("failed");
   });
+  it("the tally with CPF is a step: Failed with the names when it does not tally", () => {
+    const base = { payroll: "December 2026: 5 created", payrollCpfUploaded: true, payrollDirectorsTold: "sent" };
+    const step = (d: object) => payrollRun(run(ROLLUP_JOB, { ...base, ...d }), now)?.steps[3];
+    expect(step({ payrollTallyState: "TALLIED", payrollTally: "All 14 staff payslips tally with the CPF statement", payrollTallyIssues: [] })).toMatchObject({ status: "completed", detail: "All 14 staff payslips tally with the CPF statement" });
+    expect(step({ payrollTallyState: "NOT_TALLIED", payrollTally: "1 to check, 13 tally", payrollTallyIssues: ["A: not on the CPF statement"] })).toMatchObject({ status: "failed", detail: expect.stringContaining("A: not on the CPF statement") });
+    expect(step({ payrollTallyState: "NO_STATEMENT", payrollTally: "No CPF statement uploaded yet", payrollTallyIssues: [] })).toMatchObject({ status: "skipped" });
+    expect(step({})).toMatchObject({ status: "skipped", detail: "Not checked in this run" });
+  });
   it("Auto-Generate shows who clicked", () => {
     const e = payrollRun(upload(PAYROLL_GENERATE_JOB, { summary: "December 2026: 5 created", cpfUploaded: false, errors: 0, by: "Alfred Ang" }), now);
     expect(e).toMatchObject({ trigger: "Alfred Ang", status: "completed" });

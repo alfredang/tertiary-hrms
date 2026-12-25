@@ -83,6 +83,13 @@ export function payrollRun(r: RunRow, now: Date = new Date()): WorkflowExecution
     },
     { name: "Make the payslips", failed: (broken || errors > 0) && detail, done: !!line, detail },
     {
+      name: "Tally with the CPF statement",
+      done: d.payrollTallyState === "TALLIED",
+      failed: d.payrollTallyState === "NOT_TALLIED" && `${text(d.payrollTally) ?? "Not tallied"}. Not emailed until fixed: ${strings(d.payrollTallyIssues).join("; ")}`,
+      skipped: d.payrollTallyState === "NO_STATEMENT" ? text(d.payrollTally) : broken ? "The payroll did not finish" : line && "Not checked in this run",
+      detail: text(d.payrollTally),
+    },
+    {
       name: "Tell the directors",
       done: told === "sent",
       failed: told === "failed" && "The payroll summary email could not be sent.",

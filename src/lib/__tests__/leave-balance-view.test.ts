@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildLeaveBalanceView, alWorking, dayCount, type LeaveViewRow } from "@/lib/leave-balance-view";
+import { buildLeaveBalanceView, buildMonthEndBalanceView, alWorking, dayCount, type LeaveViewRow } from "@/lib/leave-balance-view";
 import { nplStatus } from "@/lib/leave-policy";
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
@@ -49,5 +49,28 @@ describe("dayCount", () => {
     expect(dayCount(1)).toBe("1 day");
     expect(dayCount(0)).toBe("0 days");
     expect(dayCount(2.5)).toBe("2.5 days");
+  });
+});
+
+// The Monthly Payslip email goes out the month after: its balances are those of the payslip's month.
+describe("balances at the end of a month", () => {
+  const staff = { startDate: d("2024-03-01"), endDate: null, monthlyLeaveRate: null, isIntern: false };
+  const rows = [row("AL", { entitlement: 7, carriedOver: 1, used: 3 }), row("MC", { entitlement: 14, used: 2 })];
+
+  it("counts the month itself: November → 11 months", () => {
+    const v = buildMonthEndBalanceView(rows, staff, nplStatus(14, 4, 0), 2026, 11);
+    expect(v.al).toMatchObject({ months: 11, earned: 6, balance: 4 });
+    expect(v.mc).toMatchObject({ allowance: 12, balance: 10 });
+    expect(v.npl).toMatchObject({ balance: 10 });
+  });
+  it("December is the whole year, not the new year's zero", () => {
+    const v = buildMonthEndBalanceView(rows, staff, null, 2026, 12);
+    expect(v.al).toMatchObject({ months: 12, earned: 7, balance: 5 });
+    expect(v.mc).toMatchObject({ allowance: 14, balance: 12 });
+  });
+  it("someone who joined on 1 October has 3 months by the end of December", () => {
+    const v = buildMonthEndBalanceView([row("AL", { entitlement: 12 }), row("MC", { entitlement: 14 })], { ...staff, startDate: d("2026-10-01") }, null, 2026, 12);
+    expect(v.al).toMatchObject({ months: 3, earned: 3 });
+    expect(v.mc).toMatchObject({ balance: 3 });
   });
 });

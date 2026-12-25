@@ -3,6 +3,7 @@ import { callerName, requirePayEditor } from "@/lib/pay-edit-gate";
 import { withCronRun } from "@/lib/cron-runs";
 import { PAYROLL_GENERATE_JOB } from "@/lib/job-workflow-rule";
 import { generateBaseSalaryPayslips, MONTHS } from "@/lib/payroll-month-end";
+import { payrollTallyDetails } from "@/lib/payroll-cpf-tally";
 
 // "Auto-Generate" on /payroll/generate: base-salary payslips for the month, with the
 // same rule as the month-end run (src/lib/payroll-month-end.ts): if the month's CPF
@@ -23,7 +24,7 @@ export async function POST(req: NextRequest) {
 
     // Logged for the Execution tab of the Month-End Payroll workflow.
     const by = await callerName();
-    const run = await withCronRun(PAYROLL_GENERATE_JOB, async () => ({ ...(await generateBaseSalaryPayslips({ month, year })), by }), "MANUAL");
+    const run = await withCronRun(PAYROLL_GENERATE_JOB, async () => ({ ...(await generateBaseSalaryPayslips({ month, year })), ...(await payrollTallyDetails(month, year)), by }), "MANUAL");
     const label = `${MONTHS[month - 1]} ${year}`;
     return NextResponse.json({
       message: run.cpfUploaded

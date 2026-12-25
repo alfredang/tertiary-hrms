@@ -10,7 +10,8 @@
 
 import { leaveBalanceAvailable, type BalanceRowInput } from "@/lib/leave-balance";
 import type { LeaveProfile } from "@/lib/leave-allowance";
-import { isMedicalLeaveCode, monthsServedThisYear, NPL_CODE, type NplStatus } from "@/lib/leave-policy";
+import { isMedicalLeaveCode, mcAnnualEntitlement, monthsEmployedInYear, monthsServedThisYear, NPL_CODE, prorateByMonths, type NplStatus } from "@/lib/leave-policy";
+import { computeAlFullEntitlement } from "@/lib/utils";
 import { contractMonthsServed } from "@/lib/annual-leave-policy";
 
 export type LeaveViewRow = BalanceRowInput & {
@@ -115,6 +116,37 @@ export function buildLeaveBalanceView(
     view.npl = { cap: npl.cap, used: npl.used, pending: npl.pending, paidBack: npl.paidBack ?? 0, balance: npl.remaining };
   }
   view.others.sort((a, b) => a.name.localeCompare(b.name));
+  return view;
+}
+
+/**
+ * The balances as at the END of a month, that month counted as served (the Monthly Payslip email, Alfred,
+ * 26 Dec 2026). December's payslip goes out in January, after the reset: by then "today" is the new year's
+ * balance. The shared calculator counts months inside one calendar year and so never reaches 12, so for
+ * December the calendar-year rows take the whole-year figure, the one the January rollover carries from.
+ * `rows` and `npl` must be those of the month's own year.
+ */
+export function buildMonthEndBalanceView(
+  rows: LeaveViewRow[],
+  profile: LeaveProfile | null,
+  npl: NplStatus | null,
+  year: number,
+  month: number,
+): LeaveBalanceView {
+  const view = buildLeaveBalanceView(rows, profile, npl, new Date(year, month, 1));
+  if (month !== 12) return view;
+  const months = monthsEmployedInYear(profile?.startDate, year, profile?.endDate);
+  if (view.al && !view.al.period) {
+    const { yearly, carriedOver, used, pending } = view.al;
+    const earned = computeAlFullEntitlement(profile?.startDate, profile?.monthlyLeaveRate, yearly, profile?.endDate, year);
+    view.al = { ...view.al, months, earned, balance: earned + carriedOver - used - pending };
+  }
+  if (view.mc) {
+    const allowance = rows
+      .filter((r) => isMedicalLeaveCode(r.leaveType.code))
+      .reduce((t, r) => t + prorateByMonths(mcAnnualEntitlement(num(r.entitlement), !!profile?.isIntern), months) + num(r.carriedOver), 0);
+    view.mc = { ...view.mc, allowance, balance: allowance - view.mc.used - view.mc.pending };
+  }
   return view;
 }
 

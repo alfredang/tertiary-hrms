@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
-import { reconcilePayrollWithCpf, type ReconPayslip } from "@/lib/payroll-cpf-recon";
+import { payslipHeldReason, reconcilePayrollWithCpf, tallyResult, type ReconPayslip } from "@/lib/payroll-cpf-recon";
 
 const line = (cpfAccountNo: string, name: string, wages: number, employeeCpf: number, employerCpf: number) => ({
   cpfAccountNo, name, cpfToBePaid: employeeCpf + employerCpf, sdlToBePaid: 0,
@@ -63,5 +63,16 @@ describe("reconcilePayrollWithCpf", () => {
   it("is for the admins only", () => {
     const route = readFileSync(join(process.cwd(), "src/app/api/payroll/cpf-submission/reconcile/route.ts"), "utf8");
     expect(route).toContain("await requirePayEditor()");
+  });
+
+  it("gives payroll one line for the month, and names what does not tally", () => {
+    const read = (recon: ReturnType<typeof reconcilePayrollWithCpf>) => ({ state: "READ" as const, statement: { name: "12_2026.pdf", webViewLink: null }, recon });
+    const good = read(reconcilePayrollWithCpf([line("S0000001A", "ALPHA ONE", 2200, 440, 374)], [slip("a", "Alpha One", 2200, 440, 374)], people));
+    expect(tallyResult(good)).toEqual({ state: "TALLIED", line: "All 1 staff payslips tally with the CPF statement", issues: [] });
+    expect(payslipHeldReason({ employeeId: "a", intern: false }, good)).toBeNull();
+    const bad = read(reconcilePayrollWithCpf([line("S0000001A", "ALPHA ONE", 2200, 440, 374), line("S0000002B", "BRAVO TWO", 1000, 200, 170)], [slip("a", "Alpha One", 2200, 440, 375)], people));
+    expect(tallyResult(bad)).toMatchObject({ state: "NOT_TALLIED", issues: ["Alpha One: employer CPF not the same as the CPF statement", "Bravo Two: on the CPF statement, but has no payslip"] });
+    expect(payslipHeldReason({ employeeId: "a", intern: false }, bad)).toContain("employer CPF");
+    expect(tallyResult({ state: "NO_STATEMENT" }).state).toBe("NO_STATEMENT");
   });
 });
