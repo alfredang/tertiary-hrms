@@ -25,7 +25,7 @@ describe("buildLeaveSummary", () => {
         bal("AL", "Annual Leave", true, { entitlement: 14, used: 5 }),
         bal("MC", "Medical Leave", true, { entitlement: 14, used: 2 }),
         bal("NPL", "No Pay Leave", false, { used: 99 }),
-        bal("CL", "Childcare Leave", true), // no activity → hidden
+        bal("CL", "Compassionate Leave", true), // no activity → hidden
       ],
       profile: { startDate: new Date("2020-01-01"), endDate: null, monthlyLeaveRate: null, isIntern: false },
       npl: { cap: 17.5, used: 3, pending: 1, remaining: 13.5 },
