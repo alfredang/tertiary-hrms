@@ -11,6 +11,8 @@ import {
   attachmentHeader,
   canViewCpfSubmissions,
   cpfFileForPayslip,
+  cpfFileName,
+  isCpfArchiveName,
   parseCpfFilePeriod,
   sortCpfFiles,
   toCpfSubmissionFile,
@@ -22,6 +24,15 @@ const file = (id: string, name: string, createdTime: string) =>
 describe("parseCpfFilePeriod", () => {
   it("reads the month and year from the archive name", () => {
     expect(parseCpfFilePeriod("CPF-Submission-11-2026__modex.pdf")).toEqual({ month: 11, year: 2026 });
+  });
+  it("names a statement MM_YYYY.pdf and reads that name back", () => {
+    expect(cpfFileName(7, 2026)).toBe("07_2026.pdf");
+    expect(parseCpfFilePeriod("07_2026.pdf")).toEqual({ month: 7, year: 2026 });
+    expect(parseCpfFilePeriod("13_2026.pdf")).toBeNull();
+  });
+  it("does not take the plain new name as proof of a statement outside the CPF folder", () => {
+    expect(isCpfArchiveName("07_2026.pdf")).toBe(false);
+    expect(isCpfArchiveName("CPF-Submission-07-2026__a.pdf")).toBe(true);
   });
   it("returns null for other names and bad months", () => {
     expect(parseCpfFilePeriod("statement.pdf")).toBeNull();

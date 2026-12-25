@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requirePayEditor } from "@/lib/pay-edit-gate";
 import { uploadPdfToFolder } from "@/lib/drive";
+import { CPF_FILE_TAG, cpfFileName } from "@/lib/cpf-submission-files";
 import {
   CPF_SUBMISSION_FOLDER_ID,
   getClaudeAuthToken,
@@ -15,12 +16,6 @@ export const dynamic = "force-dynamic";
 // Pay-edit guardrail: only the admins may create or change payslips (src/lib/pay-edit-policy.ts).
 async function isAuthorized(): Promise<boolean> {
   return (await requirePayEditor()) === null;
-}
-
-function driveFileName(month: number, year: number, original: string): string {
-  const mm = String(month).padStart(2, "0");
-  const safe = original.replace(/[^A-Za-z0-9._-]+/g, "_");
-  return `CPF-Submission-${mm}-${year}__${safe}`;
 }
 
 export async function POST(req: NextRequest) {
@@ -43,14 +38,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Subscription OAuth token from CompanyCredential; may be null in local
-    // dev where the Agent SDK can ride the logged-in `claude` CLI session.
-    const authToken = await getClaudeAuthToken();
-
     const submission = await parseCpfSubmissionPdf({
       pdfBuffer: buffer,
       filename: file.name,
-      authToken,
+      // Only used when the statement cannot be read by rule.
+      getAuthToken: getClaudeAuthToken,
     });
 
     // Archive the statement to the shared CPF Drive folder BEFORE any payroll
@@ -61,9 +53,9 @@ export async function POST(req: NextRequest) {
     try {
       const uploaded = await uploadPdfToFolder(
         CPF_SUBMISSION_FOLDER_ID,
-        driveFileName(submission.month, submission.year, file.name),
+        cpfFileName(submission.month, submission.year),
         buffer,
-        { replaceByName: true },
+        { replaceByName: true, appProperties: CPF_FILE_TAG },
       );
       driveWebViewLink = uploaded.webViewLink;
       driveFileId = uploaded.id;

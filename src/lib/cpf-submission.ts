@@ -4,14 +4,16 @@ import { tmpdir } from "os";
 import { join } from "path";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { readCpfStatementPdf } from "@/lib/cpf-statement-text";
 
 /**
  * Parsing of a CPF EZPay "Confirm Employee Details" PDF into per-employee
  * contribution rows, so payroll can be generated from the figures actually
  * submitted to the CPF Board rather than recomputed locally.
  *
- * The PDF is read by the Claude Agent SDK under the company's Claude
- * subscription (OAuth token, `sk-ant-oat…`) — the house convention; no
+ * The PDF is read by rule first (`cpf-statement-text.ts`, no login needed) and
+ * checked against its own totals. Only a statement that cannot be read that way
+ * goes to the Claude Agent SDK, under the company's Claude subscription (OAuth token, `sk-ant-oat…`) — the house convention; no
  * pay-as-you-go API keys. The token is stored in CompanyCredential under
  * CLAUDE_API_KEY and generated with `claude setup-token`.
  */
@@ -149,7 +151,7 @@ export function describeClaudeAuthError(message: string, status?: number | null)
   if (
     status === 401 ||
     status === 403 ||
-    /authentication_error|invalid (?:x-api-key|api key|bearer token)|OAuth token (?:has )?(?:expired|revoked)|token has expired|Not logged in|Please run \/login/i.test(
+    /authentication_error|invalid (?:x-api-key|api key|bearer token)|OAuth (?:access )?token (?:has )?(?:been )?(?:expired|revoked)|token has expired|Not logged in|Please run \/login/i.test(
       message,
     )
   ) {
@@ -163,11 +165,30 @@ export function describeClaudeAuthError(message: string, status?: number | null)
 }
 
 /**
+ * Read the statement by rule; when its layout is not the usual one, have the Claude Agent SDK read
+ * it instead.
+ */
+export async function parseCpfSubmissionPdf(opts: {
+  pdfBuffer: Buffer;
+  filename: string;
+  getAuthToken?: () => Promise<string | null>;
+}): Promise<CpfSubmission> {
+  const byRule = await readCpfStatementPdf(opts.pdfBuffer);
+  if (byRule) return byRule;
+  console.warn("CPF statement could not be read by rule; falling back to Claude");
+  return parseCpfSubmissionPdfWithClaude({
+    pdfBuffer: opts.pdfBuffer,
+    filename: opts.filename,
+    authToken: (await opts.getAuthToken?.()) ?? null,
+  });
+}
+
+/**
  * Have the Claude Agent SDK read the PDF from disk (Read tool) and return the
  * per-employee CPF contribution rows. Authenticates with the company's Claude
  * subscription token; in local dev an ambient `claude` CLI login also works.
  */
-export async function parseCpfSubmissionPdf(opts: {
+async function parseCpfSubmissionPdfWithClaude(opts: {
   pdfBuffer: Buffer;
   filename: string;
   authToken?: string | null;

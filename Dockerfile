@@ -79,6 +79,11 @@ COPY --from=builder /app/node_modules/playwright-core ./node_modules/playwright-
 # submission parser and bank-statement enrichment.
 COPY --from=builder /app/node_modules/@anthropic-ai ./node_modules/@anthropic-ai
 
+# Copy the PDF text reader: pdf.js loads its worker file at runtime, which the
+# standalone tracing misses. Used to read the CPF statement.
+COPY --from=builder /app/node_modules/pdf-parse ./node_modules/pdf-parse
+COPY --from=builder /app/node_modules/pdfjs-dist ./node_modules/pdfjs-dist
+
 # Writable HOME for the Agent SDK CLI (config/cache) when running as nextjs
 RUN mkdir -p /home/nextjs && chown nextjs:nodejs /home/nextjs
 ENV HOME=/home/nextjs

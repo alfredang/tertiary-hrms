@@ -5,7 +5,8 @@ import { CPF_SUBMISSION_FOLDER_ID } from "@/lib/cpf-submission";
  * Past CPF EZPay statements, read straight from Drive: every PDF in the shared
  * CPF folder (`CPF_SUBMISSION_FOLDER_ID`, where /api/payroll/cpf-submission/parse
  * archives each upload; a PDF dropped in by hand is listed too), plus every
- * `CPF-Submission-MM-YYYY__…` archive the HRMS Drive login owns, so a statement
+ * statement the HRMS Drive login owns (tagged `CPF_FILE_TAG`, or the old
+ * `CPF-Submission-MM-YYYY__…` name), so a statement
  * still shows when the login loses sight of the folder (26 Nov 2026: Drive
  * answered "File not found" for the folder while its Aug/Oct archives were
  * still there with no visible parent). Admins and accountants only.
@@ -14,7 +15,7 @@ import { CPF_SUBMISSION_FOLDER_ID } from "@/lib/cpf-submission";
 export interface CpfSubmissionFile {
   id: string;
   name: string;
-  /** Pay period from the archive name `CPF-Submission-MM-YYYY__…`; null for a file named otherwise. */
+  /** Pay period from the name (`MM_YYYY.pdf`, or the old `CPF-Submission-MM-YYYY__…`); null for a file named otherwise. */
   month: number | null;
   year: number | null;
   /** "November 2026", or null when the name carries no period. */
@@ -25,6 +26,17 @@ export interface CpfSubmissionFile {
 }
 
 const ARCHIVE_PREFIX = "CPF-Submission-";
+
+/**
+ * Drive tag on every statement the HRMS files. The name alone (`12_2026.pdf`) is too plain to prove
+ * that a file outside the CPF folder is a CPF statement; this does.
+ */
+export const CPF_FILE_TAG = { hrmsType: "cpf-submission" };
+
+/** Name of a statement in Drive: `MM_YYYY.pdf` (Alfred, 25 Dec 2026). One statement per month. */
+export function cpfFileName(month: number, year: number): string {
+  return `${String(month).padStart(2, "0")}_${year}.pdf`;
+}
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -38,7 +50,7 @@ export function canViewCpfSubmissions(role: string | null | undefined, roles: st
 }
 
 export function parseCpfFilePeriod(name: string): { month: number; year: number } | null {
-  const m = /^CPF-Submission-(\d{2})-(\d{4})__/i.exec(name);
+  const m = /^(\d{2})_(\d{4})\.pdf$/i.exec(name) ?? /^CPF-Submission-(\d{2})-(\d{4})__/i.exec(name);
   if (!m) return null;
   const month = Number(m[1]);
   const year = Number(m[2]);
@@ -113,6 +125,10 @@ export async function listCpfSubmissionFiles(): Promise<CpfSubmissionFile[]> {
         `name contains '${ARCHIVE_PREFIX}' and mimeType = 'application/pdf' and 'me' in owners and trashed = false`,
         (name) => isCpfArchiveName(name),
       ),
+      collect(
+        `appProperties has { key='hrmsType' and value='${CPF_FILE_TAG.hrmsType}' } and mimeType = 'application/pdf' and 'me' in owners and trashed = false`,
+        () => true,
+      ),
     ]);
     return sortCpfFiles(Array.from(byId.values()));
   } catch (err) {
@@ -120,14 +136,14 @@ export async function listCpfSubmissionFiles(): Promise<CpfSubmissionFile[]> {
   }
 }
 
-/** A name the parse route gives an archived statement (`CPF-Submission-MM-YYYY__…`). */
+/** The old archive name (`CPF-Submission-MM-YYYY__…`), unmistakable even outside the CPF folder. */
 export function isCpfArchiveName(name: string): boolean {
-  return parseCpfFilePeriod(name) !== null;
+  return name.toLowerCase().startsWith(ARCHIVE_PREFIX.toLowerCase()) && parseCpfFilePeriod(name) !== null;
 }
 
 /**
- * Download one statement. Only a PDF in the CPF folder, or a `CPF-Submission-…`
- * archive the HRMS login owns, is served — never any other file the login can read.
+ * Download one statement. Only a PDF in the CPF folder, or a tagged / `CPF-Submission-…`
+ * statement the HRMS login owns, is served — never any other file the login can read.
  */
 export async function downloadCpfSubmissionFile(
   fileId: string,
@@ -136,7 +152,7 @@ export async function downloadCpfSubmissionFile(
   try {
     const drive = await getDriveClient();
     const meta = await drive.files
-      .get({ fileId, fields: "id, name, parents, mimeType, trashed, ownedByMe", supportsAllDrives: true })
+      .get({ fileId, fields: "id, name, parents, mimeType, trashed, ownedByMe, appProperties", supportsAllDrives: true })
       .catch(() => null);
     const data = meta?.data;
     if (
@@ -145,7 +161,8 @@ export async function downloadCpfSubmissionFile(
       data.mimeType !== "application/pdf" ||
       !(
         (data.parents ?? []).includes(CPF_SUBMISSION_FOLDER_ID) ||
-        (data.ownedByMe === true && isCpfArchiveName(data.name ?? ""))
+        (data.ownedByMe === true &&
+          (data.appProperties?.hrmsType === CPF_FILE_TAG.hrmsType || isCpfArchiveName(data.name ?? "")))
       )
     ) {
       return null;

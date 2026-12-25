@@ -119,7 +119,7 @@ export async function uploadPdfToFolder(
   folderId: string,
   fileName: string,
   buffer: Buffer,
-  opts: { replaceByName?: boolean } = {},
+  opts: { replaceByName?: boolean; appProperties?: Record<string, string> } = {},
 ): Promise<{ id: string; webViewLink: string | null }> {
   try {
     return await uploadPdfToFolderInner(folderId, fileName, buffer, opts);
@@ -133,31 +133,33 @@ async function uploadPdfToFolderInner(
   folderId: string,
   fileName: string,
   buffer: Buffer,
-  opts: { replaceByName?: boolean } = {},
+  opts: { replaceByName?: boolean; appProperties?: Record<string, string> } = {},
 ): Promise<{ id: string; webViewLink: string | null }> {
   const drive = await getDriveClient();
 
-  if (opts.replaceByName) {
-    const existing = await drive.files.list({
-      q: `name = '${escape(fileName)}' and '${folderId}' in parents and trashed = false`,
-      fields: "files(id)",
-      supportsAllDrives: true,
-      includeItemsFromAllDrives: true,
-    });
-    for (const f of existing.data.files ?? []) {
-      if (f.id) {
-        await drive.files.delete({ fileId: f.id, supportsAllDrives: true }).catch(() => {});
-      }
-    }
-  }
+  const existing = opts.replaceByName
+    ? await drive.files.list({
+        q: `name = '${escape(fileName)}' and '${folderId}' in parents and trashed = false`,
+        fields: "files(id)",
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+      })
+    : null;
 
   const created = await drive.files.create({
-    requestBody: { name: fileName, parents: [folderId] },
+    requestBody: { name: fileName, parents: [folderId], appProperties: opts.appProperties },
     media: { mimeType: "application/pdf", body: Readable.from(buffer) },
     fields: "id, webViewLink",
     supportsAllDrives: true,
   });
   if (!created.data.id) throw new Error(`Failed to upload ${fileName}`);
+  // The replaced file goes to the Drive bin, and only once the new one is safely up.
+  for (const f of existing?.data.files ?? []) {
+    if (!f.id) continue;
+    await drive.files
+      .update({ fileId: f.id, requestBody: { trashed: true }, supportsAllDrives: true })
+      .catch((err) => console.error(`Could not bin the replaced ${fileName}:`, err instanceof Error ? err.message : err));
+  }
   return { id: created.data.id, webViewLink: created.data.webViewLink ?? null };
 }
 
