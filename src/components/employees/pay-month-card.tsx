@@ -12,6 +12,7 @@ const monthKey = (year: number, month: number) => `${year}-${String(month).padSt
  * The month's figures for working out this person's pay (Alfred, 26 Nov 2026), with a month filter:
  * Annual Leave, No Pay Leave, MC ("No Pay MC" for interns, "Paid MC" for staff) and Payback (off days
  * worked). Figures from `GET /api/employees/{id}/pay-month`, counted the way the payslip counts them.
+ * Staff on probation get a "No Pay MC" card too: their MC is filed as No Pay Leave (25 Dec 2026).
  * Under each figure: the balance left today (annual leave, No Pay Leave, MC; an intern's MC comes out
  * of No Pay Leave) and how it is worked out.
  * Then Time Off (dates with approved time off, and their hours) and Clock In/Out (dates clocked in)
@@ -59,10 +60,17 @@ export function PayMonthCard({ employeeId }: { employeeId: string }) {
             : undefined,
         },
         {
-          label: "No Pay Leave", value: data.noPayLeaveDays, hint: "Taken this month (deducted)", color: "#64748b",
+          label: "No Pay Leave", value: data.noPayLeaveDays - (data.noPayMcDays ?? 0), hint: "Taken this month (deducted)", color: "#64748b",
           balance: b?.noPayLeave != null ? days(b.noPayLeave) : undefined,
           working: b?.noPayLeaveCap != null ? `${b.noPayLeaveCap} a year, not prorated` : undefined,
         },
+        ...(data.noPayMcDays
+          ? [{
+              label: "No Pay MC", value: data.noPayMcDays, hint: "Taken this month (deducted)", color: "#ec4899",
+              balance: b?.noPayLeave != null ? days(b.noPayLeave) : undefined,
+              working: "No paid MC on probation: it comes out of No Pay Leave",
+            }]
+          : []),
         data.mcPaid
           ? {
               label: data.mcLabel, value: data.mcDays, hint: "Taken this month (paid)", color: "#ec4899",

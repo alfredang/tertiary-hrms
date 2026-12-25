@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/prisma", () => ({ prisma: {} }));
 import { parseMonth, payMonthDayCounts, payMonthLeaveFigures } from "../pay-month-summary";
+import { staffNoPayMcDays } from "../leave-month-figures";
 
 const u = (s: string) => new Date(`${s}T00:00:00Z`);
 const req = (code: string, start: string, end: string, days: number, reason: string | null = null) => ({
@@ -19,6 +20,11 @@ describe("payMonthLeaveFigures (Alfred, 26 Nov 2026)", () => {
   });
   it("staff: every No Pay Leave counts as such; MC is paid MC", () => {
     expect(payMonthLeaveFigures(rows, false, 10, 2026)).toEqual({ annualLeaveDays: 2, noPayLeaveDays: 3, mcDays: 0.5 });
+  });
+  it("staff on probation: the unpaid MC is shown on its own, and payroll still deducts it (25 Dec 2026)", () => {
+    expect(staffNoPayMcDays(rows, false, 10, 2026)).toBe(2);
+    expect(payMonthLeaveFigures(rows, false, 10, 2026).noPayLeaveDays).toBe(3);
+    expect(staffNoPayMcDays(rows, true, 10, 2026)).toBe(0);
   });
   it("splits a leave across months by working days", () => {
     expect(payMonthLeaveFigures(rows, false, 9, 2026).annualLeaveDays).toBe(1);

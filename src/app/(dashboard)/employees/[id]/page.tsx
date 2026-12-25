@@ -1,3 +1,4 @@
+import { leaveDisplayName } from "@/lib/calendar-details";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
@@ -330,7 +331,7 @@ export default async function EmployeeDetailPage({
                     <tbody>
                       {employee.leaveRequests.map((request) => (
                         <tr key={request.id} className="border-b border-gray-800">
-                          <td className="py-3 px-2 sm:px-4 text-sm text-white">{request.leaveType.name}</td>
+                          <td className="py-3 px-2 sm:px-4 text-sm text-white">{leaveDisplayName(request.leaveType, request.reason)}</td>
                           <td className="py-3 px-2 sm:px-4 text-sm text-gray-400">
                             {format(new Date(request.startDate), "dd MMM yyyy")}
                           </td>

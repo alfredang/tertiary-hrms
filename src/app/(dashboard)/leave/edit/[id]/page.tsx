@@ -1,3 +1,4 @@
+import { leaveDisplayName } from "@/lib/calendar-details";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
@@ -100,7 +101,7 @@ export default async function LeaveEditPage({
       </div>
       <LeaveEditForm
         leaveId={id}
-        leaveTypeName={leaveRequest.leaveType.name}
+        leaveTypeName={leaveDisplayName(leaveRequest.leaveType, leaveRequest.reason)}
         leaveTypeCode={leaveRequest.leaveType.code}
         initialData={{
           startDate,

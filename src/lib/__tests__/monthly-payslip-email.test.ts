@@ -53,6 +53,12 @@ describe("monthly payslip email", () => {
     expect(rows["Take-home pay"]).toBe("$2,400.00");
   });
 
+  it("names the unpaid MC of staff on probation, not No Pay Leave", () => {
+    const rows = Object.fromEntries(monthlySummaryRows({ ...base, noPayLeaveDays: 3, noPayMcDays: 2 }, pay));
+    expect(rows["No Pay Leave"]).toBe("1 day this month · 4 days of 14 days used this year");
+    expect(rows["Unpaid MC"]).toBe("2 days this month (counted in the No Pay Leave used)");
+  });
+
   it("shows an intern's MC as unpaid, their allowance and clock-ins, and no CPF", () => {
     const rows = Object.fromEntries(
       monthlySummaryRows({ ...base, intern: true, mcPaid: false, mcLabel: "No Pay MC", paybackDays: 1, mustClockIn: true, clockDays: 18 }, { grossSalary: 1000, cpfEmployee: 0, netSalary: 900 }),

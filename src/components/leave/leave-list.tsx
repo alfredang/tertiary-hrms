@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { leaveDisplayName } from "@/lib/calendar-details";
 import { formatDate } from "@/lib/utils";
 import { Calendar, Clock, Check, X, Pencil, RotateCcw, Search, ChevronUp, ChevronDown, Eye } from "lucide-react";
 import { DocumentPreviewModal } from "@/components/ui/document-preview-modal";
@@ -51,6 +52,9 @@ interface LeaveListProps {
   isManager: boolean;
 }
 
+/** An unpaid sick leave reads "No Pay MC", as on the calendar. */
+const typeName = (r: LeaveRequest) => leaveDisplayName(r.leaveType, r.reason);
+
 const statusColors: Record<LeaveStatus, string> = {
   PENDING: "bg-amber-900 text-amber-200 border-amber-800",
   APPROVED: "bg-green-900 text-green-200 border-green-800",
@@ -85,7 +89,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
 
   const filteredRequests = requests.filter((r) => {
     const matchesSearch =
-      r.leaveType.name.toLowerCase().includes(search.toLowerCase()) ||
+      typeName(r).toLowerCase().includes(search.toLowerCase()) ||
       r.employee.name.toLowerCase().includes(search.toLowerCase()) ||
       (r.reason?.toLowerCase().includes(search.toLowerCase()) ?? false);
     const matchesStatus = statusFilter === "all" ? r.status !== "CANCELLED" : r.status === statusFilter;
@@ -99,7 +103,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
     let aVal: string | number, bVal: string | number;
     switch (sortKey) {
       case "employee":  aVal = a.employee.name;                bVal = b.employee.name;                break;
-      case "type":      aVal = a.leaveType.name;               bVal = b.leaveType.name;               break;
+      case "type":      aVal = typeName(a);                    bVal = typeName(b);               break;
       case "startDate": aVal = new Date(a.startDate).getTime(); bVal = new Date(b.startDate).getTime(); break;
       case "endDate":   aVal = new Date(a.endDate).getTime();   bVal = new Date(b.endDate).getTime();   break;
       case "days":      aVal = Number(a.days);                 bVal = Number(b.days);                 break;
@@ -516,7 +520,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
       tone={tone}
       onOpen={() => setTextView({
         title,
-        subtitle: `${request.employee.name} · ${request.leaveType.name} · ${formatDate(request.startDate)} — ${formatDate(request.endDate)}`,
+        subtitle: `${request.employee.name} · ${typeName(request)} · ${formatDate(request.startDate)} — ${formatDate(request.endDate)}`,
         text: text ?? "",
         tone,
       })}
@@ -653,7 +657,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
                   <Badge className={`min-w-[88px] justify-center ${statusColors[request.status]}`}>{request.status}</Badge>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="border-gray-700 text-gray-300">{request.leaveType.name}</Badge>
+                  <Badge variant="outline" className="border-gray-700 text-gray-300">{typeName(request)}</Badge>
                   <span className="text-xs text-gray-400 flex-1">{renderDaysDisplay(request)}</span>
                   {(request.status === "APPROVED" || request.status === "REJECTED") && renderAdminResetActions(request.id)}
                   {renderDocButton(request)}
@@ -731,7 +735,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
                       </Badge>
                     </td>
                     <td className="px-2 sm:px-4 py-3 text-xs sm:text-sm text-gray-300 whitespace-nowrap">
-                      {request.leaveType.name}
+                      {typeName(request)}
                     </td>
                     <td className="px-2 sm:px-4 py-3 text-xs sm:text-sm text-gray-300 whitespace-nowrap">
                       {formatDate(request.startDate)}
@@ -787,7 +791,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
               <div key={request.id} className="bg-gray-950 border border-gray-800 rounded-lg p-4 space-y-2">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="border-gray-700 text-gray-300">{request.leaveType.name}</Badge>
+                    <Badge variant="outline" className="border-gray-700 text-gray-300">{typeName(request)}</Badge>
                     {renderDocButton(request)}
                   </div>
                   <Badge className={`min-w-[88px] justify-center ${statusColors[request.status]}`}>{request.status}</Badge>
@@ -829,7 +833,7 @@ export function LeaveList({ requests, isManager }: LeaveListProps) {
                 {sortedRequests.map((request) => (
                   <tr key={request.id} className="bg-gray-950 hover:bg-gray-900 transition-colors">
                     <td className="px-4 py-3 text-sm text-gray-300 whitespace-nowrap">
-                      {request.leaveType.name}
+                      {typeName(request)}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-300 whitespace-nowrap">
                       {formatDate(request.startDate)}

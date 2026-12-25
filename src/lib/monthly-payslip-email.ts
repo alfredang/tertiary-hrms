@@ -39,6 +39,8 @@ export function monthlySummaryRows(s: PayMonthSummary, pay: PayslipFigures): [st
   const al = b.annualLeaveWorking;
   const alTotal = al ? al.earned + al.carriedOver : null;
   const nplUsed = b.noPayLeaveCap != null && b.noPayLeave != null ? b.noPayLeaveCap - b.noPayLeave : null;
+  // Staff on probation: their unpaid MC is filed as No Pay Leave; the summary names it as MC (25 Dec 2026).
+  const staffUnpaidMc = s.noPayMcDays ?? 0;
   const rows: [string, string][] = [
     [
       "Paid Leave",
@@ -48,12 +50,12 @@ export function monthlySummaryRows(s: PayMonthSummary, pay: PayslipFigures): [st
     ["Paid Leave balance", b.annualLeave != null ? days(b.annualLeave) : "—"],
     [
       "No Pay Leave",
-      `${days(s.noPayLeaveDays)} this month` +
+      `${days(s.noPayLeaveDays - staffUnpaidMc)} this month` +
         (nplUsed != null && b.noPayLeaveCap != null ? ` · ${days(nplUsed)} of ${days(b.noPayLeaveCap)} used this year` : ""),
     ],
     ["No Pay Leave balance", b.noPayLeave != null ? days(b.noPayLeave) : "—"],
     ["Paid MC", s.mcPaid ? `${days(s.mcDays)} this month` + (b.mc != null ? ` · balance ${days(b.mc)}` : "") : "None (interns have no paid MC)"],
-    ["Unpaid MC", s.mcPaid ? "0 days" : `${days(s.mcDays)} this month`],
+    ["Unpaid MC", s.mcPaid ? (staffUnpaidMc ? `${days(staffUnpaidMc)} this month (counted in the No Pay Leave used)` : "0 days") : `${days(s.mcDays)} this month`],
     ["Time Off", s.timeOffDays ? `${s.timeOffHours} hour${s.timeOffHours === 1 ? "" : "s"} over ${days(s.timeOffDays)}` : "None"],
     ["Payback", s.paybackDays ? `${days(s.paybackDays)} (off days worked, added back to pay)` : "None"],
     ["Clock In", s.mustClockIn ? `${days(s.clockDays)} clocked in` : "Not required"],

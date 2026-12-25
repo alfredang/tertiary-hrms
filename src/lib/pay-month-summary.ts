@@ -26,7 +26,7 @@ import { buildLeaveBalanceView } from "@/lib/leave-balance-view";
 
 export { AL_CODE, INTERN_MC_REASON_PREFIX, monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
 export type { PayMonthRequest } from "@/lib/leave-month-figures";
-import { monthKey, payMonthDayCounts, payMonthLeaveFigures } from "@/lib/leave-month-figures";
+import { monthKey, payMonthDayCounts, payMonthLeaveFigures, staffNoPayMcDays } from "@/lib/leave-month-figures";
 
 export interface PayMonthSummary {
   /** "YYYY-MM" */
@@ -34,6 +34,8 @@ export interface PayMonthSummary {
   intern: boolean;
   annualLeaveDays: number;
   noPayLeaveDays: number;
+  /** Staff on probation: the part of `noPayLeaveDays` that is unpaid MC. Interns: 0 (theirs is `mcDays`). */
+  noPayMcDays?: number;
   /** MC days in the month: unpaid for interns ("No Pay MC"), paid for staff ("Paid MC"). */
   mcDays: number;
   /** False for interns (their MC is No Pay MC), true for staff (Paid MC). */
@@ -95,15 +97,11 @@ export async function loadPayMonthSummary(employeeId: string, year: number, mont
     prisma.attendancePunch.findMany({ where: { employeeId, date: day }, select: { date: true, clockIn: true } }),
     loadBalancesToday(employeeId),
   ]);
-  const figures = payMonthLeaveFigures(
-    requests.map((r) => ({ code: r.leaveType.code, reason: r.reason, startDate: r.startDate, endDate: r.endDate, days: Number(r.days) })),
-    intern,
-    month,
-    year,
-    holidays,
-  );
+  const leave = requests.map((r) => ({ code: r.leaveType.code, reason: r.reason, startDate: r.startDate, endDate: r.endDate, days: Number(r.days) }));
+  const figures = payMonthLeaveFigures(leave, intern, month, year, holidays);
   return {
     month: monthKey(year, month), intern, ...figures,
+    noPayMcDays: staffNoPayMcDays(leave, intern, month, year, holidays),
     mcPaid: !intern, mcLabel: intern ? "No Pay MC" : "Paid MC",
     paybackDays,
     ...payMonthDayCounts(timeOff.map((t) => ({ date: t.date, hours: Number(t.hours) })), punches, month, year),

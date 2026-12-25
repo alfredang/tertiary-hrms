@@ -51,6 +51,25 @@ export function payMonthLeaveFigures(
 }
 
 /**
+ * Pure: the days of `payMonthLeaveFigures().noPayLeaveDays` that are a staff member's unpaid MC (on
+ * probation the API files an MC as No Pay Leave, "Sick leave (MC) — …"). For the screen only: payroll
+ * deducts them as No Pay Leave. Interns: 0, their unpaid MC is already `mcDays`.
+ */
+export function staffNoPayMcDays(
+  requests: PayMonthRequest[],
+  intern: boolean,
+  month: number,
+  year: number,
+  holidays: ReadonlySet<string> = new Set(),
+): number {
+  if (intern) return 0;
+  const unpaidMc = requests.filter(
+    (r) => r.code.toUpperCase() === NPL_CODE && (r.reason ?? "").trim().startsWith(INTERN_MC_REASON_PREFIX),
+  );
+  return payMonthLeaveFigures(unpaidMc, false, month, year, holidays).noPayLeaveDays;
+}
+
+/**
  * Pure: Time Off and Clock In/Out days of one month (Alfred, 2 Dec 2026). Dates are the @db.Date
  * columns (the Singapore calendar day stored as UTC midnight). Time Off counts each date with an
  * approved request once, with the hours summed; Clock In/Out counts each date with a clock-in.
