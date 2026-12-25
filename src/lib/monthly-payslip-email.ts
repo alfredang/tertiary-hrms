@@ -20,8 +20,9 @@ import { loadPayMonthSummary, type PayMonthSummary } from "@/lib/pay-month-summa
 import { getCompanyBranding } from "@/lib/company-settings";
 import { getBaseUrl } from "@/lib/webhooks";
 import { isDemoEmail } from "@/lib/demo-guard";
+import { MONTH_NAMES } from "@/lib/month-names";
 
-export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+export { MONTH_NAMES };
 
 const days = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(1)} day${n === 1 ? "" : "s"}`;
 const money = (n: number) => `$${n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -172,5 +173,9 @@ export async function monthlyPayslipRollup(now: Date = new Date()): Promise<Reco
   const target = monthlyPayslipTarget(now);
   if (!target) return { payslipEmails: "skipped (only the 3rd to the 7th)" };
   const run = await sendMonthlyPayslipEmails(target);
-  return { payslipEmails: `${run.month}: ${run.sent} sent, ${run.alreadySent} already sent${run.failed.length ? `, ${run.failed.length} failed` : ""}` };
+  return {
+    // The Execution tab reads this line (payslipRun() in src/lib/workflow-execution-rule.ts).
+    payslipEmails: `${run.month}: ${run.sent} sent, ${run.alreadySent} already sent${run.failed.length ? `, ${run.failed.length} failed` : ""}`,
+    ...(run.failed.length ? { payslipEmailFailed: run.failed } : {}),
+  };
 }

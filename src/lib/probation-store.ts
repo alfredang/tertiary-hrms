@@ -131,6 +131,16 @@ export async function isEmployeeOnProbation(employeeId: string): Promise<boolean
   return !!e && probationView(probationPerson(e)).restricted;
 }
 
+/** Audit log actions: was the staff member emailed the outcome? Read by the workflow's Execution tab. */
+export const OUTCOME_EMAIL_SENT = "PROBATION_OUTCOME_EMAILED";
+export const OUTCOME_EMAIL_FAILED = "PROBATION_OUTCOME_EMAIL_FAILED";
+
+async function logOutcomeEmail(employeeId: string, sent: boolean) {
+  await prisma.auditLog
+    .create({ data: { action: sent ? OUTCOME_EMAIL_SENT : OUTCOME_EMAIL_FAILED, entity: "Employee", entityId: employeeId } })
+    .catch((err) => console.error("[probation] outcome email not logged:", err instanceof Error ? err.message : err));
+}
+
 export type ProbationDecision = "PASS" | "FAIL";
 
 export interface DecideResult {
@@ -192,9 +202,15 @@ export async function decideProbation(employeeId: string, decision: ProbationDec
         },
       });
     }
-    await sendProbationOutcomeEmail({ name: e.name, email: e.email, start: dayKey(e.probationStart), end: dayKey(e.probationEnd) }, decision, by.name);
   } catch (err) {
     console.error("[probation] outcome notice failed:", err instanceof Error ? err.message : err);
+  }
+  try {
+    await sendProbationOutcomeEmail({ name: e.name, email: e.email, start: dayKey(e.probationStart), end: dayKey(e.probationEnd) }, decision, by.name);
+    await logOutcomeEmail(e.id, true);
+  } catch (err) {
+    console.error("[probation] outcome email failed:", err instanceof Error ? err.message : err);
+    await logOutcomeEmail(e.id, false);
   }
   return { ok: true, name: e.name };
 }
@@ -203,7 +219,7 @@ export async function decideProbation(employeeId: string, decision: ProbationDec
  * Morning run (08:30 SGT roll-up): email the directors a Pass / Fail request for every staff member
  * whose probation has ended with no decision, and again every 7 days until one is made. Never throws.
  */
-export async function sendProbationReviews(now: Date = new Date()): Promise<{ probationDue: number; probationEmailed: number }> {
+export async function sendProbationReviews(now: Date = new Date()): Promise<{ probationDue: number; probationEmailed: number; probationFailed?: string[]; probationError?: string }> {
   try {
     const rows = await prisma.employee.findMany({
       where: { probationStatus: "ON_PROBATION", status: { in: ["ACTIVE", "ON_LEAVE"] } },
@@ -211,10 +227,11 @@ export async function sendProbationReviews(now: Date = new Date()): Promise<{ pr
     });
     let due = 0;
     let emailed = 0;
+    const failed: string[] = [];
     for (const e of rows) {
       if (!probationReviewDue({ ...probationPerson(e), probationReviewSentAt: e.probationReviewSentAt }, now)) continue;
-      due++;
       if (isDemoEmail(e.email)) continue;
+      due++;
       try {
         await sendProbationReviewEmail({ id: e.id, name: e.name, employeeId: e.employeeId, start: dayKey(e.probationStart), end: dayKey(e.probationEnd) });
         await prisma.employee.update({ where: { id: e.id }, data: { probationReviewSentAt: now } });
@@ -230,11 +247,12 @@ export async function sendProbationReviews(now: Date = new Date()): Promise<{ pr
         emailed++;
       } catch (err) {
         console.error(`[probation] review email for ${e.employeeId} failed:`, err instanceof Error ? err.message : err);
+        failed.push(e.name);
       }
     }
-    return { probationDue: due, probationEmailed: emailed };
+    return { probationDue: due, probationEmailed: emailed, ...(failed.length ? { probationFailed: failed } : {}) };
   } catch (err) {
     console.error("[probation] review run failed:", err instanceof Error ? err.message : err);
-    return { probationDue: 0, probationEmailed: 0 };
+    return { probationDue: 0, probationEmailed: 0, probationError: "The probation check could not finish. See the server log." };
   }
 }

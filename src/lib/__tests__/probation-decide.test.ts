@@ -13,6 +13,7 @@ const { mockPrisma, emails } = vi.hoisted(() => {
     mockPrisma: {
       tx,
       employee: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
       notification: { create: vi.fn().mockResolvedValue({}), createMany: vi.fn().mockResolvedValue({ count: 2 }) },
       user: { findMany: vi.fn().mockResolvedValue([{ id: "a1" }, { id: "a2" }]) },
       companySettings: { findUnique: vi.fn().mockResolvedValue({ probationMonths: 3 }) },

@@ -6,21 +6,16 @@ import { prisma } from "@/lib/prisma";
 import { formatCurrency } from "@/lib/utils";
 import { getWorkflowAdmin } from "@/lib/workflow-access";
 import { isInternEmployee } from "@/lib/leave-policy";
-import { WorkflowSteps } from "@/components/workflows/workflow-steps";
+import { canBeEmailed } from "@/lib/workflow-execution-rule";
+import { WorkflowView } from "@/components/workflows/workflow-view";
+import { loadFlowStatus, loadWorkflowExecutions } from "@/lib/workflow-executions";
 import { SendPayslipsButton } from "@/components/workflows/send-payslips-button";
-import { MONTH_NAMES, monthRange, monthlyPayslipTarget } from "@/lib/monthly-payslip-email";
+import { MONTH_NAMES, monthRange } from "@/lib/monthly-payslip-email";
 
 export const dynamic = "force-dynamic";
 
 // Agentic Workflow: Monthly Payslip (Alfred, 17 Dec 2026). The sending is sendMonthlyPayslipEmails().
-
-const STEPS = [
-  "On the 1st to 3rd of each month the HRMS makes the payslips for the month just ended (from the CPF statement, or from base salary).",
-  "From the 3rd, the 08:30 run emails every staff member and intern their payslip PDF, Cc the directors (tansc@, angch@).",
-  "The email has a summary of the month: Paid Leave (taken, of the prorated total) and balance, No Pay Leave and balance, Paid MC, Unpaid MC, Time Off, Payback and Clock In days, then gross and take-home pay.",
-  "Each payslip is emailed once. A payslip made later (a CPF statement uploaded after the 7th) is sent from this page.",
-  "The NRIC on the attached payslip is masked. People who have left are not emailed.",
-];
+// Workflow and Execution tabs as in ai-lms-tms (Alfred, 25 Dec 2026); the send table sits under the history.
 
 function lastMonth(): string {
   const now = new Date(Date.now() + 8 * 3600_000);
@@ -31,26 +26,29 @@ function lastMonth(): string {
 const sgDay = (d: Date) =>
   d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Singapore" });
 
-export default async function MonthlyPayslipPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
+export default async function MonthlyPayslipPage({ searchParams }: { searchParams: Promise<{ month?: string; tab?: string }> }) {
   const who = await getWorkflowAdmin();
   if (!who.allowed) redirect("/dashboard");
-  const { month: monthParam } = await searchParams;
+  const { month: monthParam, tab } = await searchParams;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? "") ? monthParam! : lastMonth();
   const [year, m] = month.split("-").map(Number);
   const label = `${MONTH_NAMES[m - 1]} ${year}`;
 
-  const payslips = await prisma.payslip.findMany({
+  const [executions, status, payslips] = await Promise.all([
+    loadWorkflowExecutions("monthly-payslip"),
+    loadFlowStatus(),
+    prisma.payslip.findMany({
     where: { payPeriodStart: monthRange(m, year) },
     select: {
       id: true, emailedAt: true, grossSalary: true, netSalary: true, source: true,
       employee: { select: { id: true, name: true, email: true, status: true, employmentType: true, user: { select: { roles: true } } } },
     },
     orderBy: { employee: { name: "asc" } },
-  });
+    }),
+  ]);
   const active = (s: string) => s === "ACTIVE" || s === "ON_LEAVE";
-  const notSent = payslips.filter((p) => !p.emailedAt && active(p.employee.status)).length;
+  const notSent = payslips.filter((p) => !p.emailedAt && active(p.employee.status) && canBeEmailed(p.employee.email)).length;
   const sent = payslips.filter((p) => p.emailedAt).length;
-  const auto = monthlyPayslipTarget();
 
   // Month choices: the last 12 months.
   const months: string[] = [];
@@ -60,21 +58,11 @@ export default async function MonthlyPayslipPage({ searchParams }: { searchParam
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">Agentic Workflows</p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-white">Monthly Payslip</h1>
-        <p className="text-sm sm:text-base text-gray-400 mt-1">Email each person their payslip and a summary of their month, after payroll.</p>
-      </div>
-
-      <WorkflowSteps
-        steps={STEPS}
-        schedule={auto ? `Sending ${MONTH_NAMES[auto.month - 1]} ${auto.year} payslips this week, 08:30 each day` : "Runs at 08:30 (Singapore) on the 3rd to 7th of each month"}
-      />
-
+    <WorkflowView id="monthly-payslip" initialTab={tab === "execution" ? "execution" : "workflow"} executions={executions} status={status}>
       <Card className="bg-gray-950 border-gray-800 overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2">
           <form method="get" className="flex items-center gap-2">
+            <input type="hidden" name="tab" value="execution" />
             <label htmlFor="month" className="text-sm font-semibold text-white">Payslips for</label>
             <select
               id="month" name="month" defaultValue={month}
@@ -119,6 +107,8 @@ export default async function MonthlyPayslipPage({ searchParams }: { searchParam
                   <td className="px-3 py-2">
                     {p.emailedAt ? (
                       <Badge className="bg-green-900 text-green-200 border-green-800">Sent {sgDay(p.emailedAt)}</Badge>
+                    ) : active(p.employee.status) && !canBeEmailed(p.employee.email) ? (
+                      <span className="text-xs text-gray-500">No email address: not emailed</span>
                     ) : active(p.employee.status) ? (
                       <Badge className="bg-amber-900 text-amber-200 border-amber-800">Not sent</Badge>
                     ) : (
@@ -136,6 +126,6 @@ export default async function MonthlyPayslipPage({ searchParams }: { searchParam
           </tbody>
         </table>
       </Card>
-    </div>
+    </WorkflowView>
   );
 }

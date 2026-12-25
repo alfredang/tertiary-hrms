@@ -1,0 +1,68 @@
+/* Flow chart of an Agentic Workflow. Colours come from Tailwind classes; this file holds the shapes and the motion. */
+.diamond {
+  display: flex;
+  width: 15rem;
+  height: 7.5rem;
+  padding: 3px 6px;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transition: transform 0.4s, background-color 0.4s;
+}
+.diamondInner {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.diamondActive {
+  transform: scale(1.06);
+}
+/* A decision row can be taller than its diamond (long card on the right): this line keeps the flow joined. */
+.spine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+}
+/* From the diamond's right corner across the rest of the column to the arrow. */
+.stem {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 7.5rem);
+  right: -0.75rem;
+  height: 2px;
+  margin-top: -1px;
+}
+.stemLabel {
+  position: absolute;
+  top: calc(50% - 1.1rem);
+  left: calc(50% + 8rem);
+  line-height: 1;
+}
+.packet {
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 9999px;
+  animation: packet 1.7s ease-in-out infinite;
+}
+.pulse {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes packet {
+  0% { top: -4px; opacity: 0; }
+  15% { opacity: 1; }
+  100% { top: calc(100% - 6px); opacity: 0.2; }
+}
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.35); }
+  50% { box-shadow: 0 0 0 6px hsl(var(--primary) / 0.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .packet, .pulse { animation: none; }
+  .packet { display: none; }
+}
