@@ -194,7 +194,7 @@ const CHARTS: Record<WorkflowId, Omit<WorkflowInfo, "id" | "title">> = {
         "All staff; never interns or the directors",
       ] },
       { kind: "process", system: "HRMS", title: "Make each person's rubric", lines: ["One line for each of their job responsibilities, then attitude and initiatives", "Last year's goals are added to the form"] },
-      { kind: "process", system: "Email", title: "Send the forms to the appraisers", lines: ["Dr Alfred Ang: Deepa, Danny, Jyoti and Ang See Siang", "Tan Soik Ching: everyone else", "One email each, with a link to every form, and a notice in the HRMS"] },
+      { kind: "process", system: "Email", title: "Send the forms to the appraisers", lines: ["Dr Alfred Ang: Deepa, Danny, Jyoti, Marcus and Ang See Siang", "Tan Soik Ching: everyone else", "One email each, with a link to every form, and a notice in the HRMS"] },
       { kind: "decision", system: "Email", title: "Email sent?", side: { label: "No", title: "Tried again the next morning", issue: true, lines: ["Marked Failed on the Execution tab"] } },
       { kind: "process", system: "Appraiser", title: "Score and sign", lines: ["Each item from 1 to 10; the HRMS works out the overall score", "Feedback on attitude, initiatives, what to improve, and goals for next year", "Sign on the page, or scan the QR code and sign on a phone"] },
       { kind: "process", system: "Staff", title: "Review and sign", lines: ["They are emailed that it is ready, Cc the directors", "They read the scores, add their own feedback, and sign in the same way"] },

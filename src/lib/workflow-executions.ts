@@ -304,7 +304,7 @@ async function appraisalExecutions(now: Date): Promise<WorkflowExecution[]> {
     runs([ROLLUP_JOB], now, REQUEST_DAYS),
     prisma.appraisal.findMany({
       where: { cycle: { status: { not: "DRAFT" }, launchedAt: { gte: daysAgo(now, REQUEST_DAYS) } } },
-      select: { id: true, employeeId: true, reviewerId: true, formSentAt: true, managerSignedAt: true, staffSignedAt: true, completedAt: true, pdfEmailedAt: true, cycle: true },
+      select: { id: true, employeeId: true, reviewerId: true, formSentAt: true, stageSince: true, managerSignedAt: true, staffSignedAt: true, completedAt: true, pdfEmailedAt: true, cycle: true },
     }),
   ]);
   const [people, logs] = await Promise.all([
@@ -318,7 +318,7 @@ async function appraisalExecutions(now: Date): Promise<WorkflowExecution[]> {
   const pdfFailed = new Set(logs.filter((l) => l.action === "APPRAISAL_PDF_EMAIL_FAILED").map((l) => l.entityId));
   return [
     ...rows.map((r) => appraisalItem({
-      ...r, name: people.get(r.employeeId)?.name ?? "Unknown", manager: people.get(r.reviewerId)?.name ?? "Unknown", title: r.cycle.title, launchedAt: r.cycle.launchedAt,
+      ...r, heldUntil: r.formSentAt ? null : r.stageSince, name: people.get(r.employeeId)?.name ?? "Unknown", manager: people.get(r.reviewerId)?.name ?? "Unknown", title: r.cycle.title, launchedAt: r.cycle.launchedAt,
       dates: datesOf(r.cycle), closed: r.cycle.status === "CLOSED", reviewEmail: review.get(r.id) ?? null, pdfFailed: pdfFailed.has(r.id),
     }, now)),
     ...runRows.map((r) => appraisalRun(r, now)).filter(present),

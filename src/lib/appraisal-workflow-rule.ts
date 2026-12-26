@@ -13,6 +13,8 @@ export interface AppraisalItem {
   title: string;
   launchedAt: Date | null;
   formSentAt: Date | null;
+  /** When the form is due to go out, for one held back when the year was started. */
+  heldUntil?: Date | null;
   managerSignedAt: Date | null;
   staffSignedAt: Date | null;
   completedAt: Date | null;
@@ -31,7 +33,7 @@ export function appraisalItem(a: AppraisalItem, now: Date = new Date()): Workflo
   // An email from before the form was taken back is not this round's.
   const told = a.reviewEmail && a.managerSignedAt && a.reviewEmail.at >= a.managerSignedAt ? a.reviewEmail : null;
   const steps = settleSteps([
-    { name: "Form to the appraiser", done: a.formSentAt, skipped: (a.managerSignedAt && "Scored without the email") || stopped, detail: a.formSentAt ? `Emailed to ${a.manager}` : "The next 08:30 run sends it" },
+    { name: "Form to the appraiser", done: a.formSentAt, skipped: (a.managerSignedAt && "Scored without the email") || stopped, detail: a.formSentAt ? `Emailed to ${a.manager}` : a.heldUntil && a.heldUntil > now ? `Sent on ${prettyDay(sgtDayKey(a.heldUntil))}` : "The next 08:30 run sends it" },
     { name: "Score and sign", done: a.managerSignedAt, skipped: stopped, detail: due(a.dates.scoreDue, a.managerSignedAt) },
     {
       name: "Email to the staff member", done: told?.sent && told.at, detail: told?.sent ? "Cc the directors" : null,

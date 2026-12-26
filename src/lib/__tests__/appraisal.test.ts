@@ -20,10 +20,10 @@ const all = (score: number, comment = ""): ReviewForm => ({
 });
 
 describe("appraisers (Alfred, 26 Dec 2026)", () => {
-  it("Dr Alfred Ang: Deepa, Danny, Jyoti, Ang See Siang; Tan Soik Ching: the rest", () => {
+  it("Dr Alfred Ang: Deepa, Danny, Jyoti, Ang See Siang, Marcus; Tan Soik Ching: the rest", () => {
     const people = ORG_DEPARTMENTS.flatMap((d) => d.members).filter((m) => m.kind === "person") as { employeeId: string; name: string }[];
     const names = (by: string) => Array.from(new Set(people.filter((p) => p.employeeId.startsWith("E") && appraiserIdFor(p.employeeId) === by).map((p) => p.name))).sort();
-    expect(names(ALFRED_ID)).toEqual(["Ang See Siang", "Danny Choy", "Deepa Arumugam", "Jyoti Chopra"]);
+    expect(names(ALFRED_ID)).toEqual(["Ang See Siang", "Danny Choy", "Deepa Arumugam", "Jyoti Chopra", "Marcus Woon"]);
     expect(names(SOIK_CHING_ID)).toContain("Tan Woei Ming");
     expect(appraiserIdFor("E9998")).toBe(SOIK_CHING_ID);
   });
@@ -228,4 +228,13 @@ it("nothing in the appraisal writes pay", () => {
   ];
   expect(files.length).toBeGreaterThan(10);
   for (const f of files) expect(readFileSync(f, "utf8"), f).not.toMatch(/prisma\.(salaryInfo|payslip)|tx\.(salaryInfo|payslip)/);
+});
+
+describe("part-time staff and Marcus (Alfred, 26 Dec 2026)", () => {
+  it("part-time staff are not appraised", () => {
+    expect(eligibility({ email: "x@y.z", startDate: "2020-01-01", probationStatus: "PASSED", partTime: true }, "2026-12-31")).toEqual({ can: false, note: "Part-time staff are not appraised" });
+  });
+  it("Dr Alfred appraises Marcus", () => {
+    expect(appraiserIdFor("E0009")).toBe(ALFRED_ID);
+  });
 });

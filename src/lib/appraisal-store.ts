@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { addDays, formsWindow } from "./appraisal-forms-day";
+import { addDays, formsDay, formsWindow } from "./appraisal-forms-day";
 import {
   ALFRED_ID, appraiserIdFor, dateProblems, defaultDates, DEFAULT_TEMPLATE, eligibility, reminderDue, SOIK_CHING_ID, stepDue, templateProblems,
   type AppraisalTemplate, type CycleDates, type Goal, type ReviewForm,
@@ -40,7 +40,7 @@ const CURRENT = { status: { in: ["ACTIVE", "ON_LEAVE"] } } satisfies Prisma.Empl
 /** Current staff who can be appraised for this period, with the note for the directors. */
 export async function loadCandidates(periodEnd: string) {
   const rows = await prisma.employee.findMany({ where: CURRENT, select: PEOPLE_SELECT, orderBy: { name: "asc" } });
-  return rows.map((e) => ({ e, ...eligibility(probationPerson(e), periodEnd) })).filter((c) => c.can);
+  return rows.map((e) => ({ e, ...eligibility({ ...probationPerson(e), partTime: e.employmentType === "PART_TIME" }, periodEnd) })).filter((c) => c.can);
 }
 
 /** Employee.id of the appraiser each person has by rule (appraiserIdFor), when that director is on file. */
@@ -121,8 +121,11 @@ export async function updateCycle(cycleId: string, input: { dates: CycleDates; t
 
 export interface FormsResult { sent: string[]; failed: string[] }
 
-/** Start the year and send every appraiser their forms. */
-export async function launchCycle(cycleId: string, by: By): Promise<FormsResult> {
+/**
+ * Start the year and send every appraiser their forms. `only` (Appraisal.id) sends just those now: the rest are
+ * held (`stageSince` = forms day) and go out with the 08:30 run that day.
+ */
+export async function launchCycle(cycleId: string, by: By, only?: string[]): Promise<FormsResult> {
   const cycle = await prisma.appraisalCycle.findUnique({ where: { id: cycleId }, include: { _count: { select: { appraisals: true } } } });
   if (!cycle) throw new AppraisalError("This appraisal year was not found.", 404);
   if (!cycle._count.appraisals) throw new AppraisalError("Add at least one person first.");
@@ -130,7 +133,11 @@ export async function launchCycle(cycleId: string, by: By): Promise<FormsResult>
   const claimed = await prisma.appraisalCycle.updateMany({ where: { id: cycleId, status: "DRAFT" }, data: { status: "OPEN", launchedAt: now } });
   if (!claimed.count) throw new AppraisalError("The forms have already been sent.");
   await prisma.appraisal.updateMany({ where: { cycleId }, data: { stageSince: now } });
-  await prisma.auditLog.create({ data: audit(by, "APPRAISAL_LAUNCHED", "AppraisalCycle", cycleId) as Prisma.AuditLogUncheckedCreateInput });
+  if (only) {
+    const held = toDate(formsDay(cycle.year + 1));
+    if (held > now) await prisma.appraisal.updateMany({ where: { cycleId, id: { notIn: only } }, data: { stageSince: held } });
+  }
+  await prisma.auditLog.create({ data: audit(by, "APPRAISAL_LAUNCHED", "AppraisalCycle", cycleId, only ? { only } : undefined) as Prisma.AuditLogUncheckedCreateInput });
   return sendForms();
 }
 
@@ -171,7 +178,7 @@ export const reason = (err: unknown) => (err instanceof Error ? err.message : St
 /** One email per appraiser with every form not sent yet; what fails is tried again by the next 08:30 run. */
 export async function sendForms(now: Date = new Date()): Promise<FormsResult> {
   const rows = await prisma.appraisal.findMany({
-    where: { formSentAt: null, status: "MANAGER_REVIEW", cycle: { status: "OPEN" } },
+    where: { formSentAt: null, status: "MANAGER_REVIEW", stageSince: { lte: now }, cycle: { status: "OPEN" } },
     select: { id: true, employeeId: true, reviewerId: true, cycle: { select: { id: true, title: true, scoreDue: true } } },
   });
   const people = await parties(rows.flatMap((r) => [r.employeeId, r.reviewerId]));

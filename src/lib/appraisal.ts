@@ -2,7 +2,7 @@
  * Annual appraisal, the rules (Alfred, 26 Dec 2026). Pure functions, no database, shared by the server, the
  * screens and the tests. Database side: src/lib/appraisal-store.ts (cycles) and appraisal-actions.ts (one appraisal).
  *
- *  1. Staff only: never interns, never the directors (as for probation).
+ *  1. Staff only: never interns, never the directors (as for probation), never part-time staff.
  *  2. The manager scores and signs → the staff member reviews it, adds feedback and signs → the manager signs
  *     off → the PDF is emailed to the staff member, Cc the manager.
  *  3. Every line of the person's own rubric (job responsibilities, attitude, initiatives) and every goal is
@@ -10,7 +10,7 @@
  *  4. A draft is seen by its author only.
  *  5. The recommendation (increment, bonus, promotion …) is for the directors only, is never in the PDF or an
  *     email, and changes no salary: that stays on the Compensation card.
- *  6. Dr Alfred Ang appraises Deepa, Danny, Jyoti and Ang See Siang; Tan Soik Ching appraises everyone else.
+ *  6. Dr Alfred Ang appraises Deepa, Danny, Jyoti, Marcus and Ang See Siang; Tan Soik Ching appraises everyone else.
  *  7. The forms go to the appraisers by themselves in the first week of January.
  */
 import Decimal from "decimal.js";
@@ -205,7 +205,7 @@ export function feedbackProblems(f: StaffFeedback): string[] {
 /** Employee IDs (Alfred, 26 Dec 2026). An admin can still change one person's appraiser before the scoring is signed. */
 export const ALFRED_ID = "E0001";
 export const SOIK_CHING_ID = "E0002";
-export const APPRAISED_BY_ALFRED = ["E10001", "E10000", "E0005", "E0014"]; // Deepa, Danny, Jyoti, Ang See Siang
+export const APPRAISED_BY_ALFRED = ["E10001", "E10000", "E0005", "E0014", "E0009"]; // Deepa, Danny, Jyoti, Ang See Siang, Marcus
 export const appraiserIdFor = (employeeId: string): string => (APPRAISED_BY_ALFRED.includes(employeeId) ? ALFRED_ID : SOIK_CHING_ID);
 
 // ── Who ─────────────────────────────────────────────────────────────────────
@@ -327,9 +327,10 @@ export function canonical(v: unknown): string {
 /** Someone who joined later than this before the period ends is marked, so the directors can leave them out. */
 export const MIN_MONTHS_SERVED = 3;
 
-/** Can this person be appraised? Every staff member is, also on probation; `note` tells the directors what to consider. */
-export function eligibility(p: ProbationPerson, periodEnd: string, today?: string): { can: boolean; note: string | null } {
+/** Can this person be appraised? Every full-time or contract staff member is, also on probation; `note` tells the directors what to consider. */
+export function eligibility(p: ProbationPerson & { partTime?: boolean }, periodEnd: string, today?: string): { can: boolean; note: string | null } {
   if (!probationApplies(p)) return { can: false, note: p.isIntern ? "Interns are not appraised" : "Directors are not appraised" };
+  if (p.partTime) return { can: false, note: "Part-time staff are not appraised" };
   const start = p.startDate ? new Date(p.startDate).toISOString().slice(0, 10) : null;
   if (start && start > periodEnd) return { can: false, note: "Joined after the period" };
   const end = new Date(`${periodEnd}T00:00:00Z`);
