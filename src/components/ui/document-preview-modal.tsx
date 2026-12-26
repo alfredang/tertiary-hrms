@@ -5,6 +5,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X, Download, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { safeDocumentUrl, uploadNameFromUrl } from "@/lib/upload-url";
 
 interface DocumentPreviewModalProps {
   open: boolean;
@@ -24,7 +25,11 @@ export function DocumentPreviewModal({
   url,
   fileName,
 }: DocumentPreviewModalProps) {
-  const isImage = isImageFile(url, fileName);
+  // Only our own uploads are shown here; an older https link can be opened, anything else is not a link.
+  // blob: is the file just picked on this page, before it is uploaded.
+  const picked = url.startsWith("blob:");
+  const href = picked ? url : safeDocumentUrl(url);
+  const isImage = (picked || uploadNameFromUrl(url) !== null) && isImageFile(url, fileName);
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -57,7 +62,7 @@ export function DocumentPreviewModal({
             {isImage ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={url}
+                src={href ?? undefined}
                 alt={fileName}
                 className="max-w-full max-h-[70vh] object-contain rounded"
               />
@@ -65,7 +70,7 @@ export function DocumentPreviewModal({
               <div className="text-center space-y-3">
                 <FileText className="h-16 w-16 text-gray-500 mx-auto" />
                 <p className="text-sm text-gray-400">
-                  Preview not available for this file type
+                  {href ? "Preview not available for this file type" : "This file cannot be opened"}
                 </p>
                 <p className="text-xs text-gray-500">{fileName}</p>
               </div>
@@ -74,12 +79,14 @@ export function DocumentPreviewModal({
 
           {/* Footer */}
           <div className="px-4 py-3 border-t border-gray-800">
-            <Button asChild variant="outline" size="sm" className="w-full border-gray-700 text-gray-300 hover:text-white hover:bg-gray-800">
-              <a href={url} download={fileName} target="_blank" rel="noopener noreferrer">
-                <Download className="h-4 w-4 mr-2" />
-                Download
-              </a>
-            </Button>
+            {href && (
+              <Button asChild variant="outline" size="sm" className="w-full border-gray-700 text-gray-300 hover:text-white hover:bg-gray-800">
+                <a href={href} download={fileName} target="_blank" rel="noopener noreferrer">
+                  <Download className="h-4 w-4 mr-2" />
+                  Download
+                </a>
+              </Button>
+            )}
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

@@ -17,6 +17,7 @@ function buildDate() {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone', // Enable for Docker deployment
+  poweredByHeader: false,
   eslint: { ignoreDuringBuilds: true },
   typescript: { ignoreBuildErrors: false },
   env: {
@@ -40,6 +41,8 @@ const nextConfig = {
     ],
   },
   images: {
+    // Pictures are served as they are: the resizing endpoint is not needed, so it is off.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
@@ -66,6 +69,8 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'" },
         ],
       },
       {

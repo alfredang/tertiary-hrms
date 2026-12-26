@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -101,7 +102,7 @@ export default async function StaffInvitesPage({ params }: { params: { id: strin
     role = "ADMIN";
   } else {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     role = session.user.role;
   }
   if (!hasAdminAccess(role) || (await getViewMode()) !== "admin") redirect("/dashboard");

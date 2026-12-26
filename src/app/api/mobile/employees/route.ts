@@ -1,3 +1,4 @@
+import { signUploadUrl } from "@/lib/upload-files";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso } from "@/lib/mobile-api";
@@ -28,7 +29,7 @@ export async function GET() {
       name: e.name,
       position: e.position,
       department: e.department?.name ?? null,
-      avatarUrl: e.avatarUrl,
+      avatarUrl: signUploadUrl(e.avatarUrl),
       // Contact + employment details are only exposed to supervisory roles.
       email: ctx.isAdmin ? e.email : null,
       phone: ctx.isAdmin ? e.phone : null,

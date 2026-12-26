@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getTrainerAccess } from "@/lib/trainer-access";
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TrainersPage() {
   const access = await getTrainerAccess();
-  if (!access.ok) redirect(access.status === 401 ? "/login" : "/dashboard");
+  if (!access.ok) redirect(access.status === 401 ? SESSION_ENDED_URL : "/dashboard");
 
   const rows = await prisma.trainer.findMany({
     select: {

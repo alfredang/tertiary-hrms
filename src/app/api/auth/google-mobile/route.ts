@@ -1,3 +1,4 @@
+import { passwordVersion } from "@/lib/login-password";
 import { NextResponse } from "next/server";
 import { isSignInBlocked } from "@/lib/account-status";
 import { COMPANY_EMAIL_REQUIRED_MESSAGE, isLoginEmailAllowed } from "@/lib/login-policy";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   try {
     const { idToken } = await req.json();
 
-    if (!idToken) {
+    if (!idToken || typeof idToken !== "string") {
       return NextResponse.json(
         { error: "Missing idToken" },
         { status: 400 }
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
 
     // Verify the ID token with Google
     const googleResponse = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${idToken}`
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`
     );
 
     if (!googleResponse.ok) {
@@ -67,14 +68,15 @@ export async function POST(req: Request) {
     }
 
     // Google only asserts the address is real once it is verified.
-    if (googleUser.email_verified === "false" || googleUser.email_verified === false) {
+    if (googleUser.email_verified !== "true" && googleUser.email_verified !== true) {
       return NextResponse.json(
         { error: "This Google account's email is not verified." },
         { status: 401 }
       );
     }
 
-    const email = googleUser.email;
+    // Accounts are stored in lower case; match the Google address the same way as the web sign-in.
+    const email = typeof googleUser.email === "string" ? googleUser.email.toLowerCase().trim() : "";
     if (!email) {
       return NextResponse.json(
         { error: "No email in Google token" },
@@ -83,10 +85,9 @@ export async function POST(req: Request) {
     }
 
     // Find or create user
-    let user = await prisma.user.findUnique({
-      where: { email },
-      include: { employee: true },
-    });
+    let user =
+      (await prisma.user.findUnique({ where: { email }, include: { employee: true } })) ??
+      (await prisma.user.findUnique({ where: { email: googleUser.email }, include: { employee: true } }));
 
     // Block people who have left (Inactive, Terminated, Resigned)
     if (isSignInBlocked(user?.employee?.status)) {
@@ -161,6 +162,7 @@ export async function POST(req: Request) {
         roles,
         employeeId: user.employee?.id,
         needsSetup: !user.employee?.id,
+        passwordVersion: passwordVersion(user.password),
         name: user.employee?.name || user.email,
       },
       secret,

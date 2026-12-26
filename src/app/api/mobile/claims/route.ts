@@ -1,6 +1,8 @@
+import { newUploadName, readUpload, signUploadUrl, uploadDir } from "@/lib/upload-files";
+import { uploadUrl } from "@/lib/upload-url";
 import { linkWithRequest } from "@/lib/notification-relevance";
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir, readFile } from "fs/promises";
+import { writeFile, mkdir } from "fs/promises";
 import path from "path";
 import { Readable } from "stream";
 import { prisma } from "@/lib/prisma";
@@ -127,12 +129,12 @@ export async function POST(req: NextRequest) {
           { status: 400 },
         );
       }
-      const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+      const uploadsDir = uploadDir();
       await mkdir(uploadsDir, { recursive: true });
       const ext = MIME_TO_EXT[detectedMime] || ".bin";
-      const uniqueName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+      const uniqueName = newUploadName(ext);
       await writeFile(path.join(uploadsDir, uniqueName), buffer);
-      receiptUrl = `/api/uploads/${uniqueName}`;
+      receiptUrl = uploadUrl(uniqueName);
       receiptFileName = receipt.name || `receipt${ext}`;
     } else if (category.requiresReceipt) {
       return NextResponse.json({ error: "A receipt photo is required for this claim" }, { status: 400 });
@@ -204,7 +206,7 @@ export async function POST(req: NextRequest) {
         categoryCode: claim.category.code,
         expenseDate: iso(claim.expenseDate),
         status: claim.status,
-        receiptUrl: claim.receiptUrl,
+        receiptUrl: signUploadUrl(claim.receiptUrl),
         createdAt: iso(claim.createdAt),
       },
       { status: 201 },
@@ -223,12 +225,9 @@ async function mirrorReceiptToDrive(args: {
   expenseId: string;
   expenseDate: string;
 }): Promise<{ id: string; webViewLink: string | null } | null> {
-  const localPrefix = "/api/uploads/";
-  if (!args.receiptUrl.startsWith(localPrefix)) return null;
-  const uniqueName = args.receiptUrl.slice(localPrefix.length);
-  const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
-  const buffer = await readFile(path.join(uploadsDir, uniqueName));
-  const ext = path.extname(uniqueName).toLowerCase();
+  const upload = await readUpload(args.receiptUrl);
+  if (!upload) return null;
+  const { buffer, ext } = upload;
   const mime = Object.entries(MIME_TO_EXT).find(([, e]) => e === ext)?.[0] || "application/octet-stream";
 
   const folderId = await getOrCreateEmployeeSubfolderId(args.employeeId, args.subfolder);

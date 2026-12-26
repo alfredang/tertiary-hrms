@@ -1,3 +1,5 @@
+import { editedUploadUrl } from "@/lib/upload-access";
+import { UPLOAD_LINK_MESSAGE } from "@/lib/upload-files";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -53,8 +55,10 @@ export async function PATCH(
       );
     }
 
-    const { categoryId, description, amount, expenseDate, receiptUrl, receiptFileName } =
-      validation.data;
+    const { categoryId, description, amount, expenseDate, receiptFileName } = validation.data;
+
+    const link = await editedUploadUrl(validation.data.receiptUrl, expense.receiptUrl, expense.employeeId);
+    if (!link.ok) return NextResponse.json({ error: UPLOAD_LINK_MESSAGE }, { status: 400 });
 
     // Reject future dates
     const expenseDateObj = new Date(expenseDate);
@@ -89,7 +93,7 @@ export async function PATCH(
         description,
         amount,
         expenseDate: new Date(expenseDate),
-        receiptUrl: receiptUrl !== undefined ? receiptUrl : expense.receiptUrl,
+        receiptUrl: link.url,
         receiptFileName:
           receiptFileName !== undefined ? receiptFileName : expense.receiptFileName,
       },

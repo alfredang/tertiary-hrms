@@ -1,3 +1,4 @@
+import { generateTemporaryPassword } from "@/lib/login-password";
 import { disallowedRoles, roleRefusalMessage } from "@/lib/role-policy";
 import { callerCanEditPay } from "@/lib/pay-edit-gate";
 import { PAY_EDIT_REFUSAL } from "@/lib/pay-edit-policy";
@@ -7,7 +8,6 @@ import { prisma } from "@/lib/prisma";
 import { partTimeHasNoLeave } from "@/lib/leave-policy";
 import { createEmployeeSchema } from "@/lib/validations/employee";
 import bcrypt from "bcryptjs";
-import { randomUUID } from "crypto";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { provisionEmployeeFolder } from "@/lib/drive";
 import { newEmployeeProbation } from "@/lib/probation-store";
@@ -96,8 +96,9 @@ export async function POST(req: NextRequest) {
           user = existingUser;
         }
       } else {
-        const defaultPassword = process.env.DEFAULT_EMPLOYEE_PASSWORD || randomUUID().slice(0, 12);
-        const hashedPassword = await bcrypt.hash(defaultPassword, 12);
+        // Nobody is told this one: new people sign in with Google or an emailed code, and an admin
+        // can give them a temporary password with Reset Password.
+        const hashedPassword = await bcrypt.hash(generateTemporaryPassword(24), 12);
         user = await tx.user.create({
           data: {
             email: personalInfo.email,

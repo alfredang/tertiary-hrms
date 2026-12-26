@@ -1,3 +1,4 @@
+import { cronJobUrl } from "@/lib/cron-path";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
@@ -15,8 +16,9 @@ export async function POST(req: NextRequest) {
   }
 
   const { path, method = "GET" } = await req.json();
-  if (!path || typeof path !== "string") {
-    return NextResponse.json({ error: "path required" }, { status: 400 });
+  const url = cronJobUrl(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000", path);
+  if (!url || (method !== "GET" && method !== "POST")) {
+    return NextResponse.json({ error: "Unknown scheduled job" }, { status: 400 });
   }
 
   const secret = process.env.CRON_SECRET;
@@ -24,13 +26,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
   }
 
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const url = `${appUrl}${path}`;
-
   let res: Response;
   try {
     res = await fetch(url, {
       method,
+      redirect: "error",
       // x-cron-trigger lets logged jobs record this run as MANUAL (src/lib/cron-run-log.ts).
       headers: { Authorization: `Bearer ${secret}`, "x-cron-trigger": "manual" },
     });

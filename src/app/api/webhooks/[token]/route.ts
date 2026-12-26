@@ -1,3 +1,4 @@
+import { safeEqual } from "@/lib/secure-compare";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -26,7 +27,8 @@ async function handle(req: NextRequest, params: Promise<{ token: string }>) {
   url.searchParams.forEach((v, k) => (queryParams[k] = v));
 
   const headers: Record<string, string> = {};
-  req.headers.forEach((v, k) => (headers[k] = v));
+  // The log is for reading in Settings: it never keeps the caller's token or cookies.
+  req.headers.forEach((v, k) => (headers[k] = /^(authorization|cookie|x-api-key)$/i.test(k) ? "[hidden]" : v));
 
   let body: unknown = null;
   try {
@@ -50,7 +52,7 @@ async function handle(req: NextRequest, params: Promise<{ token: string }>) {
   // Auth check
   if (webhook.authToken) {
     const provided = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-    if (provided !== webhook.authToken) {
+    if (!safeEqual(provided, webhook.authToken)) {
       await prisma.webhookLog.create({
         data: {
           webhookId: webhook.id,

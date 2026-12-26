@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { leaveDisplayName } from "@/lib/calendar-details";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -20,7 +21,7 @@ export default async function LeaveEditPage({
   const session = await auth();
 
   if (!isDevAuthSkipped() && !session?.user) {
-    redirect("/login");
+    redirect(SESSION_ENDED_URL);
   }
 
   const currentEmployeeId = session?.user?.employeeId ?? null;

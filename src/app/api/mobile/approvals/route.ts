@@ -1,3 +1,4 @@
+import { signUploadUrl } from "@/lib/upload-files";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso, num } from "@/lib/mobile-api";
@@ -59,7 +60,7 @@ export async function GET() {
       days: num(r.days),
       dayType: r.dayType,
       reason: r.reason,
-      documentUrl: r.documentUrl,
+      documentUrl: signUploadUrl(r.documentUrl),
       createdAt: iso(r.createdAt),
     })),
     claims: claims.map((c) => ({
@@ -69,7 +70,7 @@ export async function GET() {
       description: c.description,
       amount: num(c.amount),
       expenseDate: iso(c.expenseDate),
-      receiptUrl: c.driveWebViewLink ?? c.receiptUrl,
+      receiptUrl: c.driveWebViewLink ?? signUploadUrl(c.receiptUrl),
       createdAt: iso(c.createdAt),
     })),
     paybacks: paybacks.map((p) => {

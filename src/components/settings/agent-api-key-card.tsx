@@ -48,6 +48,10 @@ export function AgentApiKeyCard({ apiKey }: AgentApiKeyCardProps) {
   };
 
   const handleSave = async () => {
+    if (value === apiKey) {
+      setEditing(false); // untouched: the saved key stays
+      return;
+    }
     if (value.trim().length < 32) {
       toast({
         title: "Error",
@@ -63,12 +67,12 @@ export function AgentApiKeyCard({ apiKey }: AgentApiKeyCardProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ AGENT_API_KEY: value.trim() }),
       });
-      if (!res.ok) throw new Error("Failed to save");
-      toast({ title: "Saved", description: "AI agent API key updated. Give the new key to your agent." });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to save API key");
+      toast({ title: "Saved", description: "AI agent API key updated. The full key is not shown again." });
       setEditing(false);
       router.refresh();
-    } catch {
-      toast({ title: "Error", description: "Failed to save API key", variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to save API key", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -157,6 +161,12 @@ export function AgentApiKeyCard({ apiKey }: AgentApiKeyCardProps) {
             </p>
           )}
         </div>
+
+        {editing && (
+          <p className="text-xs text-gray-500">
+            The saved key is hidden. After Generate, copy the new key for your agent before you save: it is not shown again.
+          </p>
+        )}
 
         {editing && (
           <Button

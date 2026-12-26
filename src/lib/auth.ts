@@ -1,20 +1,20 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import { isSignInBlocked } from "@/lib/account-status";
 import { isLoginEmailAllowed } from "@/lib/login-policy";
 import { effectiveRoles } from "@/lib/role-policy";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import bcrypt from "bcryptjs";
 import { prisma } from "./prisma";
 import type { Role } from "@prisma/client";
 import { authConfig } from "./auth.config";
+import { isSharedPassword, passwordMatches, passwordVersion } from "./login-password";
+import { clearAttempts, isLimited, recordAttempt, wrongTryUsesUpCode } from "./login-throttle";
+import { safeEqual } from "./secure-compare";
 
 const ROLE_PRIORITY: Role[] = ["ADMIN", "HR", "MANAGER", "ACCOUNTANT", "STAFF", "INTERN"];
 
 /** How often a signed-in session re-reads its roles from the database. */
 const ROLE_REFRESH_MS = 5 * 60 * 1000;
-
-const DEFAULT_PASSWORD =process.env.DEFAULT_EMPLOYEE_PASSWORD || "Password123";
 
 function getPrimaryRole(roles: Role[]): Role {
   for (const r of ROLE_PRIORITY) {
@@ -23,12 +23,12 @@ function getPrimaryRole(roles: Role[]): Role {
   return "STAFF";
 }
 
-async function checkPassword(stored: string, input: string): Promise<boolean> {
-  if (!stored) {
-    // No password set — allow default password
-    return input === DEFAULT_PASSWORD;
-  }
-  return bcrypt.compare(input, stored);
+/** The web sign-in page reads `code` to say what to do next; the phone apps show their usual message. */
+class SharedPasswordSignin extends CredentialsSignin {
+  code = "shared_password";
+}
+class TooManyAttemptsSignin extends CredentialsSignin {
+  code = "too_many_attempts";
 }
 
 declare module "next-auth" {
@@ -48,6 +48,8 @@ declare module "next-auth" {
     role: Role;
     roles: Role[];
     employeeId?: string;
+    /** passwordVersion() of the account at sign-in (src/lib/login-password.ts). */
+    passwordVersion?: string;
   }
 }
 
@@ -83,15 +85,22 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-          include: { employee: true },
-        });
+        const typedEmail = (credentials.email as string).trim();
+        if (isLimited("password", typedEmail)) throw new TooManyAttemptsSignin();
 
-        if (!user) return null;
+        // Accounts are stored in lower case; the address as typed covers any older one that is not.
+        const user =
+          (await prisma.user.findUnique({ where: { email: typedEmail.toLowerCase() }, include: { employee: true } })) ??
+          (await prisma.user.findUnique({ where: { email: typedEmail }, include: { employee: true } }));
 
-        const valid = await checkPassword(user.password, credentials.password as string);
-        if (!valid) return null;
+        const valid = await passwordMatches(user?.password, credentials.password as string);
+        if (!user || !valid) {
+          recordAttempt("password", typedEmail);
+          return null;
+        }
+        clearAttempts("password", typedEmail);
+        // The shared starting password signs nobody in: Google or an emailed code, then an own password.
+        if (isSharedPassword(credentials.password as string)) throw new SharedPasswordSignin();
 
         if (isSignInBlocked(user.employee?.status)) return null;
         // Staff sign in with their company address; personal email only for part-time staff and interns.
@@ -104,6 +113,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: getPrimaryRole(roles),
           roles,
           employeeId: user.employee?.id,
+          passwordVersion: passwordVersion(user.password),
           name: user.employee ? user.employee.name : user.email,
         };
       },
@@ -121,6 +131,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const normalizedEmail = (credentials.email as string).toLowerCase().trim();
         const submittedOtp = (credentials.otp as string).trim();
+        if (isLimited("otpWrong", normalizedEmail)) throw new TooManyAttemptsSignin();
 
         const otpRecord = await prisma.otpCode.findFirst({
           where: {
@@ -132,6 +143,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
 
         if (!otpRecord) {
+          recordAttempt("otpWrong", normalizedEmail);
           // Check if there's an expired/used record to give a better hint
           const anyRecord = await prisma.otpCode.findFirst({
             where: { email: normalizedEmail },
@@ -141,16 +153,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        if (otpRecord.code !== submittedOtp) {
+        if (!safeEqual(otpRecord.code, submittedOtp)) {
+          recordAttempt("otpWrong", normalizedEmail);
           console.warn(`[auth/otp] Wrong OTP for ${normalizedEmail}. Expected length: ${otpRecord.code.length}, got length: ${submittedOtp.length}`);
+          // A code takes a few wrong tries, then a new one is needed.
+          if (wrongTryUsesUpCode(otpRecord.id)) {
+            await prisma.otpCode.updateMany({ where: { id: otpRecord.id }, data: { used: true } });
+          }
           return null;
         }
 
-        // Mark OTP as used
-        await prisma.otpCode.update({
-          where: { id: otpRecord.id },
+        // Mark OTP as used. Counted, so two requests with the same code cannot both sign in.
+        const claimed = await prisma.otpCode.updateMany({
+          where: { id: otpRecord.id, used: false },
           data: { used: true },
         });
+        if (claimed.count !== 1) return null;
+        clearAttempts("otpWrong", normalizedEmail);
 
         const user = await prisma.user.findUnique({
           where: { email: normalizedEmail },
@@ -177,6 +196,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: getPrimaryRole(roles),
           roles,
           employeeId: user.employee?.id,
+          passwordVersion: passwordVersion(user.password),
           name: user.employee ? user.employee.name : user.email,
         };
       },
@@ -217,12 +237,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             user.role = "STAFF";
             user.roles = ["STAFF"];
             user.employeeId = undefined;
+            user.passwordVersion = passwordVersion(newUser.password);
           } else {
             const roles = effectiveRoles(existingUser.email, existingUser.roles);
             user.id = existingUser.id;
             user.role = getPrimaryRole(roles);
             user.roles = roles;
             user.employeeId = existingUser.employee?.id;
+            user.passwordVersion = passwordVersion(existingUser.password);
           }
 
           return true;
@@ -240,6 +262,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         (token as any).roles = user.roles;
         (token as any).employeeId = user.employeeId;
         (token as any).needsSetup = !user.employeeId;
+        (token as any).passwordVersion = user.passwordVersion;
         return token;
       }
 
@@ -262,6 +285,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (dbUser && isSignInBlocked(dbUser.employee?.status)) return null;
           // A personal address that is no longer allowed (e.g. changed to full time): end the session.
           if (dbUser && !isLoginEmailAllowed(dbUser.email, dbUser.employee?.employmentType)) return null;
+          // The password was changed or reset since this session signed in: end it. A session from
+          // before this check has no version yet and takes the current one.
+          const version = passwordVersion(dbUser.password);
+          const signedInWith = (token as any).passwordVersion;
+          if (signedInWith && signedInWith !== version) return null;
+          (token as any).passwordVersion = version;
           if (dbUser) {
             const roles = effectiveRoles(dbUser.email, dbUser.roles);
             (token as any).role = getPrimaryRole(roles);

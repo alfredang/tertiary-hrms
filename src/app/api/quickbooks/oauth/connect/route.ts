@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
+import { isQuickBooksAdmin, QBO_STATE_COOKIE, resultPage } from "@/lib/quickbooks-connect";
 
 export const dynamic = "force-dynamic"; // reads credentials per request; never prerender
 
 const QBO_AUTH_URL = "https://appcenter.intuit.com/connect/oauth2";
 const SCOPES = "com.intuit.quickbooks.accounting";
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
+  if (!(await isQuickBooksAdmin())) {
+    return resultPage("Admins only", "Sign in to the HRMS as an admin, then connect QuickBooks from Settings.", false, 403);
+  }
+
   const [clientIdRow, redirectUriRow] = await Promise.all([
     prisma.companyCredential.findUnique({ where: { keyName: "QUICKBOOKS_CLIENT_ID" } }),
     prisma.companyCredential.findUnique({ where: { keyName: "QUICKBOOKS_REDIRECT_URI" } }),
@@ -14,15 +20,12 @@ export async function GET(req: NextRequest) {
 
   const clientId = clientIdRow?.keyValue;
   if (!clientId) {
-    return new NextResponse(
-      htmlPage("Configuration Error", "QuickBooks Client ID is not configured. Please save your credentials first.", false),
-      { status: 400, headers: { "Content-Type": "text/html" } }
-    );
+    return resultPage("Configuration Error", "QuickBooks Client ID is not configured. Please save your credentials first.", false, 400);
   }
 
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000").replace(/\/$/, "");
   const redirectUri = redirectUriRow?.keyValue?.trim() || `${appUrl}/api/quickbooks/oauth/callback`;
-  const state = `hrms_${Date.now()}`;
+  const state = randomBytes(16).toString("hex");
 
   const authUrl =
     `${QBO_AUTH_URL}` +
@@ -32,20 +35,13 @@ export async function GET(req: NextRequest) {
     `&redirect_uri=${encodeURIComponent(redirectUri)}` +
     `&state=${encodeURIComponent(state)}`;
 
-  return NextResponse.redirect(authUrl);
-}
-
-function htmlPage(title: string, message: string, success: boolean): string {
-  const color = success ? "#22c55e" : "#ef4444";
-  const icon = success ? "&#10004;" : "&#10008;";
-  return `<!DOCTYPE html>
-<html><head><title>${title}</title></head>
-<body style="font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#0f172a;color:white;margin:0">
-  <div style="text-align:center;max-width:500px;padding:40px">
-    <div style="font-size:64px;color:${color};margin-bottom:16px">${icon}</div>
-    <h1 style="margin:0 0 12px">${title}</h1>
-    <p style="color:#94a3b8;line-height:1.6">${message}</p>
-    <button onclick="window.close()" style="margin-top:24px;padding:10px 24px;background:#3b82f6;color:white;border:none;border-radius:8px;font-size:14px;cursor:pointer">Close Window</button>
-  </div>
-</body></html>`;
+  const res = NextResponse.redirect(authUrl);
+  res.cookies.set(QBO_STATE_COOKIE, state, {
+    httpOnly: true,
+    secure: appUrl.startsWith("https"),
+    sameSite: "lax",
+    maxAge: 600,
+    path: "/",
+  });
+  return res;
 }

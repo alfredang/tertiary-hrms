@@ -1,9 +1,15 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { isQuickBooksAdmin, QBO_STATE_COOKIE, resultPage as html } from "@/lib/quickbooks-connect";
+import { safeEqual } from "@/lib/secure-compare";
 
 const QBO_TOKEN_URL = "https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer";
 
 export async function GET(req: NextRequest) {
+  if (!(await isQuickBooksAdmin())) {
+    return html("Admins only", "Sign in to the HRMS as an admin, then connect QuickBooks from Settings.", false, 403);
+  }
+
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code");
   const realmId = searchParams.get("realmId");
@@ -15,6 +21,14 @@ export async function GET(req: NextRequest) {
 
   if (!code || !realmId) {
     return html("Missing Parameters", "Missing authorization code or realmId.", false);
+  }
+
+  // Only the window this admin opened from Settings a moment ago may finish the sign-in.
+  if (!safeEqual(searchParams.get("state"), req.cookies.get(QBO_STATE_COOKIE)?.value)) {
+    return html("Please start again", "This sign-in did not start from Settings, or it took too long. Close this window and press Connect again.", false, 400);
+  }
+  if (!/^\d{1,30}$/.test(realmId)) {
+    return html("Missing Parameters", "The company ID returned by QuickBooks is not valid.", false, 400);
   }
 
   const [clientIdRow, clientSecretRow, redirectUriRow] = await Promise.all([
@@ -44,8 +58,8 @@ export async function GET(req: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      const errText = await tokenRes.text();
-      return html("Token Exchange Failed", `Intuit returned ${tokenRes.status}: ${errText}`, false);
+      console.error("[quickbooks-oauth] token exchange failed:", tokenRes.status);
+      return html("Token Exchange Failed", `QuickBooks refused the sign-in (${tokenRes.status}). Check the Client ID, Client Secret and Redirect URI, then try again.`, false);
     }
 
     const tokenData = await tokenRes.json();
@@ -74,26 +88,8 @@ export async function GET(req: NextRequest) {
       `Authorization successful. Realm ID: ${realmId}. You can close this window.`,
       true
     );
-  } catch (err: any) {
-    return html("Error", err.message || "Unexpected error during token exchange.", false);
+  } catch (err) {
+    console.error("[quickbooks-oauth] failed:", err instanceof Error ? err.message : err);
+    return html("Error", "Something went wrong while connecting QuickBooks. Please try again.", false);
   }
-}
-
-function html(title: string, message: string, success: boolean): NextResponse {
-  const color = success ? "#22c55e" : "#ef4444";
-  const icon = success ? "&#10004;" : "&#10008;";
-  const body = `<!DOCTYPE html>
-<html><head><title>${title}</title></head>
-<body style="font-family:system-ui;display:flex;justify-content:center;align-items:center;min-height:100vh;background:#0f172a;color:white;margin:0">
-  <div style="text-align:center;max-width:500px;padding:40px">
-    <div style="font-size:64px;color:${color};margin-bottom:16px">${icon}</div>
-    <h1 style="margin:0 0 12px">${title}</h1>
-    <p style="color:#94a3b8;line-height:1.6">${message}</p>
-    <button onclick="window.close()" style="margin-top:24px;padding:10px 24px;background:#3b82f6;color:white;border:none;border-radius:8px;font-size:14px;cursor:pointer">Close Window</button>
-  </div>
-</body></html>`;
-  return new NextResponse(body, {
-    status: 200,
-    headers: { "Content-Type": "text/html" },
-  });
 }

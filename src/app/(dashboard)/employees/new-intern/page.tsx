@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +16,7 @@ export default async function CreateInternPage() {
 
   if (!isDevAuthSkipped()) {
     if (!session?.user) {
-      redirect("/login");
+      redirect(SESSION_ENDED_URL);
     }
     if (!["ADMIN", "HR"].includes(session.user.role)) {
       redirect("/employees");

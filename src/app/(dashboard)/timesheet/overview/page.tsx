@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { hasAdminAccess } from "@/lib/utils";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function TimesheetOverviewPage() {
   if (!isDevAuthSkipped()) {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     if (!hasAdminAccess(session.user.role)) redirect("/timesheet");
   }
 

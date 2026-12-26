@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { prisma } from "@/lib/prisma";
 import { EmployeeList } from "@/components/staff/employee-list";
 import { auth } from "@/lib/auth";
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
 export default async function InternsPage() {
   if (!isDevAuthSkipped()) {
     const [session, viewMode] = await Promise.all([auth(), getViewMode()]);
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     if (!hasAdminAccess(session.user.role) || viewMode !== "admin") redirect("/employees");
   }
 

@@ -1,3 +1,4 @@
+import { newUploadName, uploadDir } from "@/lib/upload-files";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { writeFile, mkdir } from "fs/promises";
@@ -78,13 +79,12 @@ export async function POST(req: NextRequest) {
     }
 
     // Create uploads directory if it doesn't exist (outside public/ for standalone mode)
-    const uploadsDir =
-      process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+    const uploadsDir = uploadDir();
     await mkdir(uploadsDir, { recursive: true });
 
     // Use detected MIME (not client-supplied) for extension
     const ext = MIME_TO_EXT[detectedMime] || ".bin";
-    const uniqueName = `${Date.now()}_${Math.random().toString(36).substring(2, 8)}${ext}`;
+    const uniqueName = newUploadName(ext);
     const filePath = path.join(uploadsDir, uniqueName);
 
     await writeFile(filePath, buffer);
@@ -95,10 +95,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
-    console.error("[upload] Error:", msg, "| uploadsDir:", uploadsDir, "| cwd:", process.cwd());
+    console.error("[upload] Error:", msg, "| uploadsDir:", uploadDir());
     return NextResponse.json(
-      { error: `Upload failed: ${msg}` },
+      { error: "Upload failed. Please try again." },
       { status: 500 }
     );
   }

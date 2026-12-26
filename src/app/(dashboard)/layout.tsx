@@ -1,3 +1,5 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
+import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { Sidebar } from "@/components/layout/sidebar";
@@ -25,6 +27,9 @@ export default async function DashboardLayout({
       select: { shortName: true, name: true, logo: true },
     }),
   ]);
+
+  // No session although the browser holds a token: the account left, or its password was changed.
+  if (!session?.user && !isDevAuthSkipped()) redirect(SESSION_ENDED_URL);
 
   const role = isDevAuthSkipped() ? "ADMIN" : session?.user?.role;
   const isAdmin = hasAdminAccess(role);

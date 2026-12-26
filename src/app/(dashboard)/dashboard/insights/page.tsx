@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -22,7 +23,7 @@ const LABEL: Record<Finding["category"], string> = {
 export default async function InsightsPage({ searchParams }: { searchParams: Promise<{ cat?: string }> }) {
   if (!isDevAuthSkipped()) {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     if (!hasAdminAccess(session.user.role)) redirect("/dashboard");
   }
   const { cat } = await searchParams;

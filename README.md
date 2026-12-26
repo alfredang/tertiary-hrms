@@ -215,7 +215,7 @@ Earlier additions (May 2026):
 - Personal info, employment details, and salary management
 - **Add Employee** — admin form with personal, employment, and salary info (localStorage draft, strict validation)
 - **Status management** — dedicated tab with color-coded status cards (Active, On Leave, Inactive, Resigned, Terminated)
-- **Password reset** — admin can reset employee password to default from Status tab
+- **Password reset** — an admin can give an employee a random temporary password (shown once); shared starting passwords no longer sign anyone in
 - Manager assignment and organizational hierarchy
 
 ### Leave Management
@@ -411,8 +411,8 @@ GOOGLE_CLIENT_ID="your-google-client-id"
 GOOGLE_CLIENT_SECRET="your-google-client-secret"
 GOOGLE_ANDROID_CLIENT_ID="your-android-client-id"
 
-# Default password for admin reset
-DEFAULT_EMPLOYEE_PASSWORD="your-default-password"
+# Optional: the old shared starting password. It is refused at sign-in, never given to an account
+DEFAULT_EMPLOYEE_PASSWORD=""
 
 # AI Chatbot (at least one required for chatbot feature)
 # CPF-submission PDFs are read by rule; the fallback reader uses the Claude subscription OAuth token

@@ -1,4 +1,4 @@
-import { isMaskedNric } from "@/lib/nric";
+import { nricFor } from "@/lib/nric";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -15,13 +15,13 @@ const profileUpdateSchema = z.object({
     .refine((d) => !d || !isNaN(Date.parse(d)), { message: "Invalid date" }),
   gender: z.nativeEnum(Gender).optional(),
   nationality: z.string().optional(),
-  nric: z.string().optional(),
   address: z.string().optional(),
   educationLevel: z.nativeEnum(EducationLevel).optional(),
 });
 
 export async function PATCH(req: NextRequest) {
   let userEmail: string | undefined;
+  let role: string | undefined = "ADMIN"; // SKIP_AUTH dev only
 
   if (isDevAuthSkipped()) {
     userEmail = "admin@tertiaryinfotech.com";
@@ -31,6 +31,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     userEmail = session.user.email;
+    role = session.user.role;
   }
 
   const body = await req.json();
@@ -57,7 +58,7 @@ export async function PATCH(req: NextRequest) {
   const d = validation.data;
 
   // Build update payload respecting schema nullability:
-  // nullable: phone, dateOfBirth, nric, address  (can be set to null)
+  // nullable: phone, dateOfBirth, address  (can be set to null)
   // non-nullable: name, gender, nationality, educationLevel  (skip if falsy)
   const data: Prisma.EmployeeUpdateInput = { updatedAt: new Date() };
   if (d.name) data.name = d.name.toUpperCase();
@@ -66,8 +67,7 @@ export async function PATCH(req: NextRequest) {
     data.dateOfBirth = d.dateOfBirth ? new Date(d.dateOfBirth) : null;
   if (d.gender) data.gender = d.gender;
   if (d.nationality) data.nationality = d.nationality;
-  // A masked NRIC (what non-admins are shown) is never saved over the real one.
-  if (d.nric !== undefined && !isMaskedNric(d.nric)) data.nric = d.nric || null;
+  // The NRIC is left as it is: only an admin sees and changes it, on the employee page.
   if (d.address !== undefined) data.address = d.address || null;
   if (d.educationLevel) data.educationLevel = d.educationLevel;
 
@@ -76,5 +76,5 @@ export async function PATCH(req: NextRequest) {
     data,
   });
 
-  return NextResponse.json(updated);
+  return NextResponse.json({ ...updated, nric: nricFor(role, updated.nric) });
 }

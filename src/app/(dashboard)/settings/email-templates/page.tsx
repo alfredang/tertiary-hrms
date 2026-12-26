@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import Link from "next/link";
 import { TEMPLATES, TEMPLATE_KEYS } from "@/lib/email-templates/defaults";
 import { prisma } from "@/lib/prisma";
@@ -6,6 +7,7 @@ import { Mail } from "lucide-react";
 export const dynamic = "force-dynamic";
 
 export default async function EmailTemplatesIndex() {
+  await requireAdminPage();
   const rows = await prisma.emailTemplate.findMany({
     select: { key: true, updatedAt: true },
   });

@@ -67,12 +67,12 @@ export function QuickBooksCredentialsCard({
           ...(form.proxyUrl.trim() && { QUICKBOOKS_PROXY_URL: form.proxyUrl.trim() }),
         }),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to save credentials");
       toast({ title: "Credentials saved", description: "QuickBooks credentials updated." });
       setEditing(false);
       router.refresh();
-    } catch {
-      toast({ title: "Error", description: "Failed to save credentials", variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to save credentials", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -186,6 +186,7 @@ export function QuickBooksCredentialsCard({
           )}
         </div>
 
+        {editing && <p className="text-xs text-gray-500">Saved values are hidden. Leave a field as it is to keep it, or clear it and enter the whole new value.</p>}
         {editing && (
           <Button
             onClick={handleSave}

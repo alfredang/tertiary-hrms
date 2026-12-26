@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { WoodsSquareAccessCard } from "@/components/profile/woods-square-access-card";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function WoodsSquareAccessPage() {
   const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(SESSION_ENDED_URL);
 
   if (!user.employee) {
     return (

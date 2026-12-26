@@ -1,3 +1,5 @@
+import { maskSecret } from "@/lib/secret-mask";
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/prisma";
 import { BUILT_IN_WEBHOOKS, getBaseUrl } from "@/lib/webhooks";
 import { WebhooksPanel } from "@/components/settings/webhooks-panel";
@@ -5,6 +7,7 @@ import { WebhooksPanel } from "@/components/settings/webhooks-panel";
 export const dynamic = "force-dynamic";
 
 export default async function WebhooksPage() {
+  await requireAdminPage();
   const baseUrl = getBaseUrl();
   const custom = await prisma.webhook.findMany({
     orderBy: { createdAt: "desc" },
@@ -26,5 +29,5 @@ export default async function WebhooksPage() {
     fullUrl: `${baseUrl}${w.pathTemplate}`,
   }));
 
-  return <WebhooksPanel builtIns={builtIns} custom={custom} baseUrl={baseUrl} />;
+  return <WebhooksPanel builtIns={builtIns} custom={custom.map((w) => ({ ...w, authToken: maskSecret(w.authToken) || null }))} baseUrl={baseUrl} />;
 }

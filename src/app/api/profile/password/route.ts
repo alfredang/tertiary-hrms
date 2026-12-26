@@ -1,3 +1,5 @@
+import { isSharedPassword } from "@/lib/login-password";
+import { keepThisSession } from "@/lib/session-renew";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -54,11 +56,18 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
+    if (isSharedPassword(newPassword)) {
+      return NextResponse.json({ error: "Please choose a different password. That one is the old shared password." }, { status: 400 });
+    }
+
     const hashedPassword = await bcrypt.hash(newPassword, 12);
     await prisma.user.update({
       where: { email: userEmail },
       data: { password: hashedPassword },
     });
+
+    // The account's other sessions end; this one stays signed in.
+    await keepThisSession(req.headers, hashedPassword);
 
     return NextResponse.json({ message: "Password updated successfully" });
   } catch (error) {

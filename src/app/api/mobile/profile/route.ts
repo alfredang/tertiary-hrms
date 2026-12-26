@@ -1,3 +1,4 @@
+import { signUploadUrl } from "@/lib/upload-files";
 import { nricFor } from "@/lib/nric";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -41,7 +42,7 @@ export async function GET() {
       startDate: iso(employee.startDate),
       endDate: iso(employee.endDate),
       status: employee.status,
-      avatarUrl: employee.avatarUrl,
+      avatarUrl: signUploadUrl(employee.avatarUrl),
       monthlyLeaveRate: employee.monthlyLeaveRate != null ? num(employee.monthlyLeaveRate) : null,
       roles: employee.user?.roles ?? [],
       role: ctx.role,

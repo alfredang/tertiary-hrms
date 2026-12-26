@@ -1,6 +1,6 @@
 import { Page, expect } from "@playwright/test";
 
-const TEST_PASSWORD = process.env.TEST_PASSWORD || "123456";
+const TEST_PASSWORD = process.env.TEST_PASSWORD || process.env.SEED_PASSWORD || "";
 
 // ── Viewport Helpers ──
 

@@ -1,10 +1,10 @@
+import { belongsToSomeoneElse } from "@/lib/upload-access";
+import { readUpload, uploadedFileUrl, UPLOAD_LINK_MESSAGE } from "@/lib/upload-files";
 import { linkWithRequest } from "@/lib/notification-relevance";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import * as z from "zod";
-import path from "path";
-import { readFile } from "fs/promises";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { getEmployeeSubfolderId, getDriveClient } from "@/lib/drive";
 import { Readable } from "stream";
@@ -17,7 +17,7 @@ const expenseSchema = z.object({
   description: z.string().min(1, "Description is required"),
   amount: z.number().positive("Amount must be positive"),
   expenseDate: z.string().min(1, "Expense date is required"),
-  receiptUrl: z.string().optional(),
+  receiptUrl: uploadedFileUrl.optional(),
   receiptFileName: z.string().optional(),
 });
 
@@ -57,6 +57,10 @@ export async function POST(req: NextRequest) {
 
     const { categoryId, description, amount, expenseDate, receiptUrl, receiptFileName } =
       validation.data;
+
+    if (await belongsToSomeoneElse(receiptUrl, employeeId)) {
+      return NextResponse.json({ error: UPLOAD_LINK_MESSAGE }, { status: 400 });
+    }
 
     // Reject future dates
     const expenseDateObj = new Date(expenseDate);
@@ -169,13 +173,9 @@ async function mirrorReceiptToDrive(args: {
   expenseId: string;
   expenseDate: string;
 }): Promise<{ id: string; webViewLink: string | null } | null> {
-  const localPrefix = "/api/uploads/";
-  if (!args.receiptUrl.startsWith(localPrefix)) return null;
-  const uniqueName = args.receiptUrl.slice(localPrefix.length);
-  const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
-  const filePath = path.join(uploadsDir, uniqueName);
-  const buffer = await readFile(filePath);
-  const ext = path.extname(uniqueName).toLowerCase();
+  const upload = await readUpload(args.receiptUrl);
+  if (!upload) return null;
+  const { buffer, ext } = upload;
   const mime = EXTENSION_TO_MIME[ext] || "application/octet-stream";
 
   const folderId = await getEmployeeSubfolderId(args.employeeId, "Expense Claims");

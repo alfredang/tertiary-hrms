@@ -1,21 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { isDevAuthSkipped } from "@/lib/dev-auth";
+import { getFinanceActor } from "@/lib/finance-access";
 import { getQBCreds, getQBAccessToken, qboBase, QBO_MINOR_VERSION } from "@/lib/qb-api";
 
 export async function POST(req: NextRequest) {
-  // Auth check — only authenticated users can proxy QB calls
-  if (!isDevAuthSkipped()) {
-    const session = await auth();
-    if (!session?.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  // The company's books: the same gate as the Accounting pages (ADMIN / HR / MANAGER and accountants).
+  const actor = await getFinanceActor();
+  if (!actor.allowed) {
+    const signedIn = Boolean(actor.role);
+    return NextResponse.json({ error: signedIn ? "Forbidden" : "Unauthorized" }, { status: signedIn ? 403 : 401 });
   }
 
   const { action, entity, id, query, body: reqBody, sendTo } = await req.json();
 
   if (!action || !entity) {
     return NextResponse.json({ success: false, error: "action and entity are required" }, { status: 400 });
+  }
+  if (!/^[A-Za-z]+$/.test(String(entity)) || (id && !/^[A-Za-z0-9:_-]+$/.test(String(id)))) {
+    return NextResponse.json({ success: false, error: "entity or id is not valid" }, { status: 400 });
   }
 
   const creds = await getQBCreds();

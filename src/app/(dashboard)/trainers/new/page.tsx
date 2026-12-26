@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewTrainerPage() {
   const access = await getTrainerAccess();
-  if (!access.ok) redirect(access.status === 401 ? "/login" : "/dashboard");
+  if (!access.ok) redirect(access.status === 401 ? SESSION_ENDED_URL : "/dashboard");
   return (
     <div className="space-y-4 max-w-5xl">
       <Link href="/trainers" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">

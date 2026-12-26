@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Bot, Building2, IdCard, Cpu, Network, Server } from "lucide-react";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function AiAgentsPage() {
   if (!isDevAuthSkipped()) {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     if (!hasAdminAccess((session.user as { role?: string }).role ?? "STAFF")) redirect("/dashboard");
   }
   const agents = agentProfiles();

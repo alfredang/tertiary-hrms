@@ -1,3 +1,4 @@
+import { generateTemporaryPassword } from "@/lib/login-password";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -35,8 +36,9 @@ export async function POST(
       );
     }
 
-    const defaultPassword = process.env.DEFAULT_EMPLOYEE_PASSWORD || "Password123";
-    const hashedPassword = await bcrypt.hash(defaultPassword, 12);
+    // A random password for this person only, shown once to the admin who asked. Never a shared one.
+    const temporaryPassword = generateTemporaryPassword();
+    const hashedPassword = await bcrypt.hash(temporaryPassword, 12);
 
     await prisma.user.update({
       where: { id: employee.userId },
@@ -45,6 +47,7 @@ export async function POST(
 
     return NextResponse.json({
       message: `Password reset for ${employee.name}`,
+      temporaryPassword,
     });
   } catch (error) {
     console.error(`Error resetting password for employee ${id}:`, error);

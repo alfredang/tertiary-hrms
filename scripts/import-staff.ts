@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import ExcelJS from "exceljs";
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 
 const prisma = new PrismaClient();
 
@@ -10,7 +10,8 @@ interface StaffRow {
   [key: string]: any;
 }
 
-// Map NRIC to known details
+// Details not in the Excel file, by NRIC. The entries below are made-up examples: put the real ones in
+// your local copy only, never in the repository (it is public).
 const staffMeta: Record<string, {
   position: string;
   dept: string;
@@ -19,19 +20,8 @@ const staffMeta: Record<string, {
   emailOverride?: string;
   role: "ADMIN" | "STAFF";
 }> = {
-  "S6900362A": { position: "Managing Director", dept: "HR", gender: "FEMALE", dob: "1969-05-15", emailOverride: "tansc@tertiaryinfotech.com", role: "ADMIN" },
-  "S1808997A": { position: "Director", dept: "ENG", gender: "MALE", dob: "1980-03-22", role: "ADMIN" },
-  "S1784332Z": { position: "Senior Consultant", dept: "ENG", gender: "MALE", dob: "1978-08-10", role: "STAFF" },
-  "S6917061G": { position: "Senior Consultant", dept: "ENG", gender: "FEMALE", dob: "1969-11-20", role: "STAFF" },
-  "S9517320I": { position: "HR Executive", dept: "HR", gender: "FEMALE", dob: "1995-06-14", role: "STAFF" },
-  "T0023903D": { position: "Software Engineer", dept: "ENG", gender: "MALE", dob: "2000-09-03", role: "STAFF" },
-  "S8858232B": { position: "Business Analyst", dept: "FIN", gender: "FEMALE", dob: "1988-12-05", role: "STAFF" },
-  "S7124866F": { position: "Admin Executive", dept: "HR", gender: "MALE", dob: "1971-07-18", role: "STAFF" },
-  "T0415154I": { position: "Software Engineer", dept: "ENG", gender: "MALE", dob: "2004-01-15", role: "STAFF" },
-  "T0531050J": { position: "Marketing Executive", dept: "MKT", gender: "FEMALE", dob: "2005-03-10", role: "STAFF" },
-  "T0509766A": { position: "Software Engineer", dept: "ENG", gender: "MALE", dob: "2005-09-07", role: "STAFF" },
-  "S8382919B": { position: "Accounts Executive", dept: "FIN", gender: "FEMALE", dob: "1983-04-19", role: "STAFF" },
-  "S8181683B": { position: "Sales Manager", dept: "SALES", gender: "MALE", dob: "1981-06-30", role: "STAFF" },
+  "S0000001A": { position: "Managing Director", dept: "HR", gender: "FEMALE", dob: "1980-01-01", emailOverride: "director@example.com", role: "ADMIN" },
+  "S0000002B": { position: "Software Engineer", dept: "ENG", gender: "MALE", dob: "1990-01-01", role: "STAFF" },
 };
 
 function generateEmail(fullName: string): string {
@@ -144,11 +134,13 @@ async function main() {
     });
   }
 
-  const seedPassword = process.env.SEED_PASSWORD || "123456";
+  // New accounts get SEED_PASSWORD, or a random password printed here once. Never a shared default.
+  const seedPassword = process.env.SEED_PASSWORD || randomBytes(12).toString("base64url");
+  if (!process.env.SEED_PASSWORD) console.log(`Password for the accounts created now: ${seedPassword}\n`);
   const hashedPassword = await bcrypt.hash(seedPassword, 12);
   const currentYear = new Date().getFullYear();
 
-  console.log("Importing 13 real staff (upsert mode):\n");
+  console.log("Importing staff (upsert mode):\n");
 
   let adminEmployee: any = null;
 
@@ -161,7 +153,7 @@ async function main() {
 
     const meta = staffMeta[nric];
     if (!meta) {
-      console.warn(`  SKIP: No metadata for NRIC ${nric} (${fullName})`);
+      console.warn(`  SKIP: no details for ${fullName}`);
       continue;
     }
 

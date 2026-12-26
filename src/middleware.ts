@@ -3,26 +3,17 @@ import type { NextRequest } from "next/server";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { canonicalRedirect } from "@/lib/canonical-host";
 import { upgradeRequired } from "@/lib/mobile-app-version";
+import { hasValidSession } from "@/lib/session-cookie";
 
-// Middleware only checks for the *presence* of a session cookie, not its
-// validity. Validating the JWT in middleware required a second NextAuth
-// instance whose derived encryption key drifted from the main one's after
-// session refreshes — causing valid sessions to look invalid here and
-// bouncing users to /login mid-action. Real auth + role checks happen in
-// the layout and pages, which use the full NextAuth config from auth.ts.
+// The middleware checks that the session cookie is a token this server issued and that it has not
+// expired (src/lib/session-cookie.ts). It is a first gate only: roles, people who have left and
+// changed passwords are checked by each page and API route through auth(). A layout is never the
+// only check on a page, because Next.js can render a page without its layout.
 
-const SESSION_COOKIE_NAMES = [
-  "authjs.session-token",
-  "__Secure-authjs.session-token",
-  "next-auth.session-token",
-  "__Secure-next-auth.session-token",
-];
-
-function hasSessionCookie(req: NextRequest): boolean {
-  for (const name of SESSION_COOKIE_NAMES) {
-    if (req.cookies.get(name)) return true;
-  }
-  return false;
+/** A page visit in a browser (redirect to sign-in) or a data call (401 JSON, which the apps understand). */
+function wantsPage(req: NextRequest): boolean {
+  if (!req.nextUrl.pathname.startsWith("/api/")) return true;
+  return (req.headers.get("accept") ?? "").includes("text/html");
 }
 
 export async function middleware(req: NextRequest) {
@@ -58,13 +49,17 @@ export async function middleware(req: NextRequest) {
   ];
   const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route));
 
-  const isLoggedIn = hasSessionCookie(req);
+  const isLoggedIn = await hasValidSession(req.headers, req.cookies.getAll().map((c) => c.name));
 
   if (!isLoggedIn && !isPublicRoute) {
+    if (!wantsPage(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     return NextResponse.redirect(new URL("/login", req.nextUrl));
   }
 
-  if (isLoggedIn && (pathname === "/login" || pathname === "/register" || pathname === "/")) {
+  // "?ended=1": a page found the session closed (left, password changed) although its token has not
+  // expired. Show the sign-in page instead of sending the person back and forth.
+  const ended = pathname === "/login" && req.nextUrl.searchParams.get("ended") === "1";
+  if (isLoggedIn && !ended && (pathname === "/login" || pathname === "/register" || pathname === "/")) {
     return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
   }
 

@@ -1,3 +1,5 @@
+import { hasAdminAccess } from "@/lib/utils";
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { leaveDisplayName } from "@/lib/calendar-details";
 import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -90,11 +92,11 @@ export default async function EmployeeDetailPage({
   // Development mode: Skip authentication if SKIP_AUTH is enabled
   if (!isDevAuthSkipped()) {
     if (!session?.user) {
-      redirect("/login");
+      redirect(SESSION_ENDED_URL);
     }
 
-    // Staff users can only view their own employee profile
-    if (session.user.role === "STAFF" && session.user.employeeId !== id) {
+    // Everyone sees their own profile; only ADMIN / HR / MANAGER open someone else's.
+    if (!hasAdminAccess(session.user.role) && session.user.employeeId !== id) {
       redirect("/employees");
     }
   }

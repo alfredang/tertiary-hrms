@@ -45,12 +45,12 @@ export function ClaudeCredentialsCard({ apiKey }: ClaudeCredentialsCardProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ CLAUDE_API_KEY: value.trim() }),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to save API key");
       toast({ title: "Saved", description: "Claude API key updated." });
       setEditing(false);
       router.refresh();
-    } catch {
-      toast({ title: "Error", description: "Failed to save API key", variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to save API key", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -128,6 +128,7 @@ export function ClaudeCredentialsCard({ apiKey }: ClaudeCredentialsCardProps) {
           )}
         </div>
 
+        {editing && <p className="text-xs text-gray-500">Saved values are hidden. Leave a field as it is to keep it, or clear it and enter the whole new value.</p>}
         {editing && (
           <Button
             onClick={handleSave}

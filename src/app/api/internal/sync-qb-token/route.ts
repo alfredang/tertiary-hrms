@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/secure-compare";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 
@@ -9,8 +10,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "TOKEN_SYNC_SECRET not configured" }, { status: 500 });
   }
 
-  const auth = req.headers.get("authorization");
-  if (auth !== `Bearer ${secret}`) {
+  if (!bearerMatches(req.headers.get("authorization"), secret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

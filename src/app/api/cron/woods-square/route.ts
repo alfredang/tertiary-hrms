@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/secure-compare";
 import { NextRequest, NextResponse } from "next/server";
 import { maybeRunSchedule, maybeWarnMissedSend } from "@/lib/woods-square-scheduler";
 
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!cronSecret) {
     return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
   }
-  if (req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(req.headers.get("authorization"), cronSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

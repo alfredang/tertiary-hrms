@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -14,7 +15,7 @@ export default async function AnalyticsPage() {
   // Same gate as /accounting: the page shows bank totals.
   if (!isDevAuthSkipped()) {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     const role = (session.user as { role?: string }).role ?? "STAFF";
     if (!hasAdminAccess(role)) redirect("/dashboard");
   }

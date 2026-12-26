@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -19,7 +20,7 @@ export default async function WoodsSquarePage({
     role = "ADMIN";
   } else {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     role = session.user.role;
   }
   // Admin-only — and only in admin view (an admin previewing as staff/intern can't use it).

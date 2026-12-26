@@ -89,6 +89,12 @@ export async function PATCH(
       );
     }
 
+    // The email is how someone signs in, and which roles they may hold: an admin changes it.
+    if (selfEditOnly && personalInfo?.email && personalInfo.email.trim().toLowerCase() !== employee.email.trim().toLowerCase()) {
+      return NextResponse.json({ error: "Please ask an admin to change your email address." }, { status: 403 });
+    }
+    if (selfEditOnly && personalInfo) delete personalInfo.email;
+
     // Elevated roles only for the people named in src/lib/role-policy.ts (Alfred, 22 Nov 2026).
     if (roles) {
       const bad = disallowedRoles(personalInfo?.email ?? employee.user?.email ?? employee.email, roles);

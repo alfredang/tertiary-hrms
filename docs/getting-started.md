@@ -34,12 +34,12 @@ For first-time setup, use the admin credentials:
 | Field | Value |
 |-------|-------|
 | Email | admin@tertiaryinfotech.com |
-| Password | 123456 |
+| Password | the `SEED_PASSWORD` you set, or the random one `npm run db:seed` prints |
 
-All test accounts use password `123456`. See the [README](../README.md) for the full list of test accounts.
+The seeded test accounts share that password; it is for a local test database only. See the [README](../README.md) for the full list of test accounts.
 
 {: .warning }
-> Change the default password immediately after your first login for security.
+> Never use a password from this page or a shared one on a real system. Change yours after the first login.
 
 ---
 

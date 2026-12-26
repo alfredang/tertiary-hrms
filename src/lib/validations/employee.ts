@@ -1,3 +1,4 @@
+import { isSafeImageUrl } from "@/lib/upload-url";
 import { z } from "zod";
 import {
   Gender,
@@ -18,7 +19,11 @@ export const personalInfoSchema = z.object({
   nric: z.string().optional(),
   address: z.string().optional(),
   educationLevel: z.nativeEnum(EducationLevel),
-  avatarUrl: z.string().optional().nullable(),
+  avatarUrl: z
+    .string()
+    .refine((url) => url === "" || isSafeImageUrl(url), "Please upload the photo again")
+    .optional()
+    .nullable(),
 });
 
 export const employmentInfoSchema = z.object({

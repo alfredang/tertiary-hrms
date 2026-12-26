@@ -1,5 +1,4 @@
-import path from "path";
-import { readFile } from "fs/promises";
+import { readUpload } from "@/lib/upload-files";
 import { prisma } from "@/lib/prisma";
 import { sendEmail, type EmailAttachment } from "@/lib/send-email";
 import { renderEmail } from "@/lib/email-templates/render";
@@ -19,18 +18,12 @@ async function attachmentFromLocalUrl(
   url: string | null | undefined,
   preferredName?: string | null,
 ): Promise<EmailAttachment | null> {
-  if (!url) return null;
-  const prefix = "/api/uploads/";
-  if (!url.startsWith(prefix)) return null;
   try {
-    const uniqueName = url.slice(prefix.length);
-    const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
-    const filePath = path.join(uploadsDir, uniqueName);
-    const buffer = await readFile(filePath);
-    const ext = path.extname(uniqueName).toLowerCase();
-    const contentType = EXTENSION_TO_MIME[ext] || "application/octet-stream";
-    const filename = preferredName?.trim() || uniqueName;
-    return { filename, content: buffer, contentType };
+    const upload = await readUpload(url);
+    if (!upload) return null;
+    const contentType = EXTENSION_TO_MIME[upload.ext] || "application/octet-stream";
+    const filename = preferredName?.trim() || upload.name;
+    return { filename, content: upload.buffer, contentType };
   } catch (err) {
     console.error(`Could not attach ${url}:`, err);
     return null;

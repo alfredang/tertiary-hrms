@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
 import { readFile, stat } from "fs/promises";
 import path from "path";
-
-const UPLOAD_DIR =
-  process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
+import { auth } from "@/lib/auth";
+import { isDevAuthSkipped } from "@/lib/dev-auth";
+import { isCompanyLogo, mayOpenUpload } from "@/lib/upload-access";
+import { resolveUploadPath, uploadSignatureValid } from "@/lib/upload-files";
 
 const EXT_TO_MIME: Record<string, string> = {
   ".jpg": "image/jpeg",
@@ -14,30 +15,34 @@ const EXT_TO_MIME: Record<string, string> = {
   ".pdf": "application/pdf",
 };
 
-export async function GET(
-  _req: NextRequest,
-  { params }: { params: Promise<{ path: string[] }> }
-) {
+/**
+ * GET /api/uploads/<name> — receipts, medical certificates, profile photos and the company logo.
+ * The logo is public (login page). Everything else needs a signed link (native apps) or a signed-in user
+ * who may see it (src/lib/upload-access.ts).
+ */
+export async function GET(req: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
   try {
     const { path: segments } = await params;
-    const fileName = segments.join("/");
+    const name = segments.length === 1 ? segments[0] : "";
+    const filePath = resolveUploadPath(name);
+    if (!filePath) return new Response("Invalid path", { status: 400 });
 
-    // Block path traversal — normalize separators for cross-platform safety
-    const normalized = fileName.replace(/\\/g, "/");
-    if (normalized.includes("..") || normalized !== fileName) {
-      return new Response("Invalid path", { status: 400 });
+    const isPublic = await isCompanyLogo(name);
+    if (!isPublic && !isDevAuthSkipped()) {
+      const query = req.nextUrl.searchParams;
+      if (!uploadSignatureValid(name, query.get("e"), query.get("s"))) {
+        const session = await auth();
+        if (!session?.user) {
+          return req.headers.get("accept")?.includes("text/html")
+            ? new Response(null, { status: 307, headers: { Location: "/login", "Cache-Control": "no-store" } })
+            : new Response("Please sign in to open this file", { status: 401, headers: { "Cache-Control": "no-store" } });
+        }
+        if (!(await mayOpenUpload(name, session.user))) {
+          return new Response("You do not have access to this file", { status: 403, headers: { "Cache-Control": "no-store" } });
+        }
+      }
     }
 
-    const filePath = path.join(UPLOAD_DIR, fileName);
-
-    // Ensure resolved path is still within UPLOAD_DIR (defense in depth)
-    const resolvedUploadDir = path.resolve(UPLOAD_DIR);
-    const resolvedFile = path.resolve(filePath);
-    if (!resolvedFile.startsWith(resolvedUploadDir + path.sep) && resolvedFile !== resolvedUploadDir) {
-      return new Response("Invalid path", { status: 400 });
-    }
-
-    // Check file exists
     try {
       await stat(filePath);
     } catch {
@@ -45,17 +50,13 @@ export async function GET(
     }
 
     const buffer = await readFile(filePath);
-    const ext = path.extname(fileName).toLowerCase();
-    const contentType = EXT_TO_MIME[ext] || "application/octet-stream";
-
-    // Escape filename for Content-Disposition header (RFC 5987)
-    const safeName = path.basename(fileName).replace(/"/g, '\\"');
+    const contentType = EXT_TO_MIME[path.extname(name).toLowerCase()] || "application/octet-stream";
 
     return new Response(buffer, {
       headers: {
         "Content-Type": contentType,
-        "Content-Disposition": `inline; filename="${safeName}"`,
-        "Cache-Control": "public, max-age=31536000, immutable",
+        "Content-Disposition": `inline; filename="${name}"`,
+        "Cache-Control": isPublic ? "public, max-age=86400" : "private, max-age=3600",
         "X-Content-Type-Options": "nosniff",
       },
     });

@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/secure-compare";
 import { prisma } from "@/lib/prisma";
 import { sendEmail } from "@/lib/send-email";
 
@@ -113,7 +114,7 @@ export async function notifyApprovers(args: {
 export function cronAuthError(req: Request): { status: number; error: string } | null {
   const secret = process.env.CRON_SECRET;
   if (!secret) return { status: 500, error: "CRON_SECRET not configured" };
-  if (req.headers.get("authorization") !== `Bearer ${secret}`) return { status: 401, error: "Unauthorized" };
+  if (!bearerMatches(req.headers.get("authorization"), secret)) return { status: 401, error: "Unauthorized" };
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { notFound, redirect } from "next/navigation";
 import { AppraisalView } from "@/components/appraisals/appraisal-view";
 import { getAppraisalViewer } from "@/lib/appraisal-access";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function AppraisalPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const viewer = await getAppraisalViewer();
-  if (!viewer) redirect("/login");
+  if (!viewer) redirect(SESSION_ENDED_URL);
   const data = await viewAppraisal(id, viewer).catch((err) => {
     if (err instanceof AppraisalError) return null;
     throw err;

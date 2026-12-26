@@ -1,3 +1,4 @@
+import { bearerMatches } from "@/lib/secure-compare";
 /**
  * Run log for the built-in scheduled jobs (CronJobRun). Settings → Cron Jobs shows the
  * latest run of each job. Logging is best-effort: if the table is missing (schema not
@@ -31,7 +32,7 @@ export function cronTriggerOf(req: NextRequest): CronTrigger {
 export function checkCronAuth(req: NextRequest): NextResponse | null {
   const cronSecret = process.env.CRON_SECRET;
   if (!cronSecret) return NextResponse.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-  if (req.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(req.headers.get("authorization"), cronSecret)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   return null;

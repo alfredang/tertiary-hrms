@@ -1,3 +1,4 @@
+import { signUploadUrl } from "@/lib/upload-files";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMobileContext, unauthorized, iso, num } from "@/lib/mobile-api";
@@ -38,7 +39,7 @@ export async function GET() {
       categoryCode: c.category?.code ?? null,
       expenseDate: iso(c.expenseDate),
       status: c.status,
-      receiptUrl: c.receiptUrl,
+      receiptUrl: signUploadUrl(c.receiptUrl),
       driveWebViewLink: c.driveWebViewLink,
       approver: c.approver?.name ?? null,
       approvedAt: iso(c.approvedAt),

@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, Mail, Phone, Linkedin, FileText, FolderOpen, Landmark, FileCheck2, GraduationCap } from "lucide-react";
@@ -18,7 +19,7 @@ const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
 export default async function TrainerPage({ params }: { params: Promise<{ id: string }> }) {
   const access = await getTrainerAccess();
-  if (!access.ok) redirect(access.status === 401 ? "/login" : "/dashboard");
+  if (!access.ok) redirect(access.status === 401 ? SESSION_ENDED_URL : "/dashboard");
   const { id } = await params;
   const t = await prisma.trainer.findUnique({ where: { id } });
   if (!t) notFound();

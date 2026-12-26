@@ -409,6 +409,9 @@ function WebhookForm({
             className="bg-gray-950 border-gray-700 text-white font-mono text-sm"
             placeholder="If set, callers must send Authorization: Bearer <token>"
           />
+          {isEdit && webhook?.authToken && (
+            <p className="text-xs text-gray-500">The saved token is hidden. Leave it as it is to keep it, or clear the field and type a new one.</p>
+          )}
         </div>
       </div>
 

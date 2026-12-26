@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { redirect } from "next/navigation";
 import { Bot, Building2, Users } from "lucide-react";
 import { auth } from "@/lib/auth";
@@ -18,7 +19,7 @@ export default async function OrgChartPage() {
   let isAdmin = true;
   if (!isDevAuthSkipped()) {
     const session = await auth();
-    if (!session?.user) redirect("/login");
+    if (!session?.user) redirect(SESSION_ENDED_URL);
     isAdmin = hasAdminAccess((session.user as { role?: string }).role ?? "STAFF");
   }
   const chart = await loadOrgChart();

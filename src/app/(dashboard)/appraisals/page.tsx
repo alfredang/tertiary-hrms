@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppraisalTable } from "@/components/appraisals/appraisal-table";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 // the admin view, also see the whole year. Rules: src/lib/appraisal.ts, .claude/rules/appraisals.md.
 export default async function AppraisalsPage({ searchParams }: { searchParams: Promise<{ year?: string }> }) {
   const viewer = await getAppraisalViewer();
-  if (!viewer) redirect("/login");
+  if (!viewer) redirect(SESSION_ENDED_URL);
   const me = viewer.employeeId;
   const director = viewer.isAdmin && (await getViewMode()) === "admin";
   const now = appraisalYear(sgtDayKey());

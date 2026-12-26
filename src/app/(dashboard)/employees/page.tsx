@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { prisma } from "@/lib/prisma";
 import { EmployeeList } from "@/components/staff/employee-list";
 import { auth } from "@/lib/auth";
@@ -68,7 +69,7 @@ export default async function EmployeesPage() {
     currentEmployeeId = adminUser?.employee?.id;
   } else {
     if (!session?.user) {
-      redirect("/login");
+      redirect(SESSION_ENDED_URL);
     }
     role = session.user.role;
     currentEmployeeId = session.user.employeeId;

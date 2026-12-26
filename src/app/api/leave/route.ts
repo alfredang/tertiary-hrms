@@ -1,3 +1,5 @@
+import { belongsToSomeoneElse } from "@/lib/upload-access";
+import { readUpload, uploadedFileUrl, UPLOAD_LINK_MESSAGE } from "@/lib/upload-files";
 import { linkWithRequest } from "@/lib/notification-relevance";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
@@ -5,8 +7,6 @@ import { prisma } from "@/lib/prisma";
 import { calculateWorkingDays, roundToHalf, prorateLeave, getLeaveConflictDates } from "@/lib/utils";
 import { getSgHolidaysForYear } from "@/lib/sg-public-holidays";
 import * as z from "zod";
-import path from "path";
-import { readFile } from "fs/promises";
 import { Readable } from "stream";
 import { isDevAuthSkipped } from "@/lib/dev-auth";
 import { getEmployeeSubfolderId, getDriveClient } from "@/lib/drive";
@@ -41,7 +41,7 @@ const leaveRequestSchema = z.object({
   dayType: z.enum(["FULL_DAY", "AM_HALF", "PM_HALF"]).default("FULL_DAY"),
   halfDayPosition: z.enum(["first", "last"]).nullable().optional(),
   reason: z.string().optional(),
-  documentUrl: z.string().optional(),
+  documentUrl: uploadedFileUrl.optional(),
   documentFileName: z.string().optional(),
   otDaysUsed: z.number().min(0).default(0),
   // AL only: borrow from the rest of the year's entitlement. Off → unearned days are deficit.
@@ -86,6 +86,9 @@ export async function POST(req: NextRequest) {
     }
 
     const { leaveTypeId: requestedLeaveTypeId, startDate, endDate, days: submittedDays, dayType, halfDayPosition, reason: requestedReason, documentUrl, documentFileName, otDaysUsed, coversNpl } = validation.data;
+    if (await belongsToSomeoneElse(documentUrl, employeeId)) {
+      return NextResponse.json({ error: UPLOAD_LINK_MESSAGE }, { status: 400 });
+    }
     const start = new Date(startDate);
     const end = new Date(endDate);
 
@@ -512,13 +515,9 @@ async function mirrorLeaveDocToDrive(args: {
   leaveTypeCode: string;
   startDate: string;
 }): Promise<{ id: string; webViewLink: string | null } | null> {
-  const localPrefix = "/api/uploads/";
-  if (!args.documentUrl.startsWith(localPrefix)) return null;
-  const uniqueName = args.documentUrl.slice(localPrefix.length);
-  const uploadsDir = process.env.UPLOAD_DIR || path.join(process.cwd(), "uploads");
-  const filePath = path.join(uploadsDir, uniqueName);
-  const buffer = await readFile(filePath);
-  const ext = path.extname(uniqueName).toLowerCase();
+  const upload = await readUpload(args.documentUrl);
+  if (!upload) return null;
+  const { buffer, ext } = upload;
   const mime = EXTENSION_TO_MIME[ext] || "application/octet-stream";
 
   const isMedical = ["MC", "SL", "MEDICAL"].includes(args.leaveTypeCode);

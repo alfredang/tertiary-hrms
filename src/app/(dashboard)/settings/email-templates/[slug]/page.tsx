@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { TEMPLATES, type TemplateKey } from "@/lib/email-templates/defaults";
@@ -15,6 +16,7 @@ export default async function EmailTemplateEditorPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  await requireAdminPage();
   const { slug } = await params;
   const key = slugToKey(slug);
   if (!key) notFound();

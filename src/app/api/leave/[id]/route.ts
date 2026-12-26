@@ -1,3 +1,5 @@
+import { editedUploadUrl } from "@/lib/upload-access";
+import { UPLOAD_LINK_MESSAGE } from "@/lib/upload-files";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -97,8 +99,11 @@ export async function PATCH(
       );
     }
 
-    const { startDate, endDate, days: submittedDays, dayType, halfDayPosition, reason, documentUrl, documentFileName } =
+    const { startDate, endDate, days: submittedDays, dayType, halfDayPosition, reason, documentFileName } =
       validation.data;
+
+    const link = await editedUploadUrl(validation.data.documentUrl, leaveRequest.documentUrl, leaveRequest.employeeId);
+    if (!link.ok) return NextResponse.json({ error: UPLOAD_LINK_MESSAGE }, { status: 400 });
 
     const newStart = new Date(startDate);
     const newEnd = new Date(endDate);
@@ -313,7 +318,7 @@ export async function PATCH(
           dayType: effectiveDayType,
           halfDayPosition: effectiveHalfDayPosition,
           reason: reason ?? leaveRequest.reason,
-          documentUrl: documentUrl !== undefined ? documentUrl : leaveRequest.documentUrl,
+          documentUrl: link.url,
           documentFileName:
             documentFileName !== undefined ? documentFileName : leaveRequest.documentFileName,
         },

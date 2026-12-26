@@ -1,3 +1,5 @@
+import { credentialForBrowser } from "@/lib/secret-mask";
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/prisma";
 import { QuickBooksCredentialsCard } from "@/components/settings/quickbooks-credentials-card";
 import { GmailCredentialsCard } from "@/components/settings/gmail-credentials-card";
@@ -34,11 +36,13 @@ async function getCredentials() {
     },
   });
   const map: Record<string, string> = {};
-  for (const row of rows) map[row.keyName] = row.keyValue;
+  // Keys and passwords are masked here, on the server: the page never carries a full value.
+  for (const row of rows) map[row.keyName] = credentialForBrowser(row.keyName, row.keyValue);
   return map;
 }
 
 export default async function CredentialsPage() {
+  await requireAdminPage();
   const credentials = await getCredentials();
   return (
     <div className="space-y-4">

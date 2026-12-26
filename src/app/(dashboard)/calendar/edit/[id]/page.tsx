@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
@@ -20,7 +21,7 @@ export default async function CalendarEditPage({
   const session = await auth();
 
   if (!isDevAuthSkipped() && !session?.user) {
-    redirect("/login");
+    redirect(SESSION_ENDED_URL);
   }
 
   const event = await prisma.calendarEvent.findUnique({ where: { id } });

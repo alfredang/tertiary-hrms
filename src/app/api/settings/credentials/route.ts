@@ -1,3 +1,4 @@
+import { PARTIAL_SECRET_MESSAGE, credentialForBrowser, isMaskedSecret, isUntouchedMask } from "@/lib/secret-mask";
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -51,7 +52,7 @@ export async function GET() {
   });
 
   const credentials: Record<string, string> = {};
-  for (const row of rows) credentials[row.keyName] = row.keyValue;
+  for (const row of rows) credentials[row.keyName] = credentialForBrowser(row.keyName, row.keyValue);
 
   return NextResponse.json(credentials);
 }
@@ -63,10 +64,21 @@ export async function PATCH(req: NextRequest) {
 
   const body: Record<string, string> = await req.json();
 
+  // An untouched field comes back as its mask and keeps the saved value. A mask someone typed into
+  // is refused before anything is saved, so a broken key can never replace a working one.
+  const updates: [string, string][] = [];
   for (const [keyName, keyValue] of Object.entries(body)) {
     if (!ALLOWED_KEYS.includes(keyName as AllowedKey)) continue;
     const value = typeof keyValue === "string" ? keyValue.trim() : "";
     if (!value) continue;
+    if (isUntouchedMask(value)) continue;
+    if (isMaskedSecret(value)) {
+      return NextResponse.json({ error: PARTIAL_SECRET_MESSAGE }, { status: 400 });
+    }
+    updates.push([keyName, value]);
+  }
+
+  for (const [keyName, value] of updates) {
     await prisma.companyCredential.upsert({
       where: { keyName },
       update: { keyValue: value },

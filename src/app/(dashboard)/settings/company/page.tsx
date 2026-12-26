@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/admin-page";
 import { prisma } from "@/lib/prisma";
 import { CompanySettingsForm } from "@/components/settings/company-settings-form";
 
@@ -16,6 +17,7 @@ async function getCompanySettings() {
 }
 
 export default async function CompanySettingsPage() {
+  await requireAdminPage();
   const settings = await getCompanySettings();
   return <CompanySettingsForm settings={settings} />;
 }

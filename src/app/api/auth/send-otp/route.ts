@@ -1,4 +1,7 @@
-import { COMPANY_EMAIL_REQUIRED_MESSAGE, isLoginEmailAllowed } from "@/lib/login-policy";
+import { randomInt } from "crypto";
+import { COMPANY_EMAIL_DOMAIN } from "@/lib/login-policy";
+import { OTP_EXPIRY_MINUTES, callerIp, isLimited, recordAttempt } from "@/lib/login-throttle";
+import { isLoginEmailAllowed } from "@/lib/login-policy";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { google } from "googleapis";
@@ -7,12 +10,24 @@ import { removeSenderInboxCopy } from "@/lib/send-email";
 import { OTP_FROM_EMAIL, orderOtpSenders, sendsAs } from "@/lib/otp-sender";
 
 function generateOtp(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return randomInt(100000, 1000000).toString();
 }
+
+/**
+ * The same answer whether or not the address has an account, so this page cannot be used to find out
+ * who works here. It still tells staff which address to use.
+ */
+const SENT_MESSAGE =
+  `If this email has an HRMS account, a sign-in code is on its way. Staff sign in with their company email (@${COMPANY_EMAIL_DOMAIN}). No email after a minute? Check the address, or contact HR.`;
+const TOO_MANY_MESSAGE = "Too many codes requested. Please use the last code sent, or try again in 15 minutes.";
+const SEND_FAILED_MESSAGE = "The code could not be sent right now. Please sign in with Google, or contact HR.";
+
+/** Mailing a code takes a moment; an address without one waits about as long. */
+const pause = () => new Promise((r) => setTimeout(r, randomInt(800, 2200)));
 
 async function buildOtpHtml(code: string, to: string) {
   const { renderEmail, plainTextToHtml } = await import("@/lib/email-templates/render");
-  const { subject, body } = await renderEmail("OTP", { OTP: code, EXPIRY_MINUTES: 30, USER_EMAIL: to });
+  const { subject, body } = await renderEmail("OTP", { OTP: code, EXPIRY_MINUTES: OTP_EXPIRY_MINUTES, USER_EMAIL: to });
   const htmlBody = plainTextToHtml(body).replace(
     new RegExp(code, "g"),
     `<strong style="font-size:20px;letter-spacing:3px;color:#1d4ed8;">${code}</strong>`,
@@ -186,13 +201,21 @@ async function sendViaGmailOAuth(to: string, code: string, creds: GmailCreds, fr
 // ── Route handler ────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
-  const { email } = await req.json();
+  const { email } = await req.json().catch(() => ({}));
 
-  if (!email || !email.includes("@")) {
+  if (typeof email !== "string" || !email.includes("@")) {
     return NextResponse.json({ success: false, error: "Valid email is required" }, { status: 400 });
   }
 
   const normalizedEmail = email.toLowerCase().trim();
+
+  // Counted for every address, with or without an account.
+  const ip = callerIp(req.headers);
+  if (isLimited("otpSend", normalizedEmail) || isLimited("otpSendIp", ip)) {
+    return NextResponse.json({ success: false, error: TOO_MANY_MESSAGE }, { status: 429 });
+  }
+  recordAttempt("otpSend", normalizedEmail);
+  recordAttempt("otpSendIp", ip);
 
   try {
     const userExists = await prisma.user.findUnique({
@@ -200,15 +223,14 @@ export async function POST(req: NextRequest) {
       select: { id: true, employee: { select: { employmentType: true } } },
     });
     if (!userExists) {
-      return NextResponse.json(
-        { success: false, error: "No account found for this email. Please contact HR." },
-        { status: 404 }
-      );
+      await pause();
+      return NextResponse.json({ success: true, message: SENT_MESSAGE });
     }
 
     // Company email only, except part-time staff and interns: no code is sent to a refused address.
     if (!isLoginEmailAllowed(normalizedEmail, userExists.employee?.employmentType)) {
-      return NextResponse.json({ success: false, error: COMPANY_EMAIL_REQUIRED_MESSAGE }, { status: 403 });
+      await pause();
+      return NextResponse.json({ success: true, message: SENT_MESSAGE });
     }
 
     await prisma.otpCode.updateMany({
@@ -218,7 +240,7 @@ export async function POST(req: NextRequest) {
 
     const code = generateOtp();
     await prisma.otpCode.create({
-      data: { email: normalizedEmail, code, expiresAt: new Date(Date.now() + 30 * 60 * 1000) },
+      data: { email: normalizedEmail, code, expiresAt: new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000) },
     });
 
     // Every mail login the HRMS holds, in the usual order (SMTP, then Gmail).
@@ -259,7 +281,7 @@ export async function POST(req: NextRequest) {
       console.error("[send-otp] No email credentials configured (neither SMTP nor Gmail OAuth)");
       return NextResponse.json({
         success: false,
-        error: "Email is not configured. Add SMTP_HOST/SMTP_USER/SMTP_PASS to Coolify environment variables.",
+        error: SEND_FAILED_MESSAGE,
       }, { status: 503 });
     }
 
@@ -282,10 +304,11 @@ export async function POST(req: NextRequest) {
     }
     if (!sent) throw lastErr ?? new Error("Failed to send OTP");
 
-    return NextResponse.json({ success: true, message: "OTP has been sent to your email address" });
+    return NextResponse.json({ success: true, message: SENT_MESSAGE });
   } catch (err: any) {
     const message = err?.message || "Failed to send OTP";
     console.error("[send-otp] Error:", message);
-    return NextResponse.json({ success: false, error: message }, { status: 500 });
+    // The reason is for the server log only; Settings → Credentials shows the state of the mail login.
+    return NextResponse.json({ success: false, error: SEND_FAILED_MESSAGE }, { status: 500 });
   }
 }

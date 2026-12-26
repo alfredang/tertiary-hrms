@@ -1,3 +1,4 @@
+import { SESSION_ENDED_URL } from "@/lib/session-ended";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { Clock, Mail } from "lucide-react";
@@ -6,7 +7,7 @@ export default async function PendingSetupPage() {
   const session = await auth();
 
   if (!session?.user) {
-    redirect("/login");
+    redirect(SESSION_ENDED_URL);
   }
 
   if (session.user.employeeId) {

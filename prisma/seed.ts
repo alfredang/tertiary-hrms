@@ -1,6 +1,6 @@
 import { PrismaClient, Role, Gender, EmploymentType, EmployeeStatus } from "@prisma/client";
 import bcrypt from "bcryptjs";
-import { randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
 import { SG_PUBLIC_HOLIDAYS } from "../src/lib/sg-public-holidays";
 
 const prisma = new PrismaClient();
@@ -151,7 +151,9 @@ async function main() {
 
   // Create Admin User
   console.log("Creating admin user...");
-  const seedPassword = process.env.SEED_PASSWORD || "Password123";
+  // SEED_PASSWORD, or a random password printed here once. Never a shared default.
+  const seedPassword = process.env.SEED_PASSWORD || randomBytes(12).toString("base64url");
+  if (!process.env.SEED_PASSWORD) console.log(`Password for the seeded accounts: ${seedPassword}`);
   const hashedPassword = await bcrypt.hash(seedPassword, 12);
 
   const adminUser = await prisma.user.upsert({
@@ -227,7 +229,7 @@ async function main() {
   }
   console.log("Created admin user and employee");
 
-  // Create Staff test user (staff@tertiaryinfotech.com / 123456)
+  // Create Staff test user (staff@tertiaryinfotech.com)
   console.log("Creating staff test user...");
   const staffUser = await prisma.user.upsert({
     where: { email: "staff@tertiaryinfotech.com" },

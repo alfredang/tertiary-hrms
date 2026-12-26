@@ -23,6 +23,10 @@ const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   Default: "An error occurred during sign-in. Please try again or contact HR.",
 };
 
+const TOO_MANY_ATTEMPTS = "Too many wrong tries. Please wait a while and try again, or sign in with Google.";
+const SHARED_PASSWORD =
+  "The shared starting password no longer signs in. Please use Google or an email code, then set your own password in My Profile.";
+
 const REMEMBER_EMAIL_KEY = "hrms_remembered_email";
 const REMEMBER_FLAG_KEY = "hrms_remember_email";
 
@@ -40,7 +44,6 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [skipLoadingRole, setSkipLoadingRole] = useState<string | null>(null);
   const [branding, setBranding] = useState<{ name: string; shortName: string | null; logo: string | null }>({
     name: "",
     shortName: null,
@@ -146,7 +149,7 @@ function LoginForm() {
       });
       const result = await res.json();
       if (result.success) {
-        setSuccessMessage("A new OTP has been sent to your email.");
+        setSuccessMessage(result.message || "A new OTP has been sent to your email.");
         setTimeout(() => setSuccessMessage(""), 10000);
       } else {
         setError(result.error || "Failed to resend OTP.");
@@ -166,7 +169,7 @@ function LoginForm() {
     try {
       const result = await signIn("otp", { email, otp, redirect: false });
       if (result?.error) {
-        setError("Invalid or expired OTP. Please request a new one.");
+        setError(result.code === "too_many_attempts" ? TOO_MANY_ATTEMPTS : "Invalid or expired OTP. Please request a new one.");
         setOtp("");
         setIsLoading(false);
       } else {
@@ -186,7 +189,13 @@ function LoginForm() {
       if (rememberEmail) localStorage.setItem(REMEMBER_EMAIL_KEY, email.toLowerCase().trim());
       const result = await signIn("credentials", { email, password, redirect: false });
       if (result?.error) {
-        setError("Invalid email or password.");
+        setError(
+          result.code === "shared_password"
+            ? SHARED_PASSWORD
+            : result.code === "too_many_attempts"
+              ? TOO_MANY_ATTEMPTS
+              : "Invalid email or password.",
+        );
         setIsLoading(false);
       } else {
         window.location.href = "/dashboard";
@@ -205,33 +214,6 @@ function LoginForm() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
       setIsGoogleLoading(false);
-    }
-  };
-
-  const handleSkipLogin = async (role: "admin" | "staff" | "staff2") => {
-    setError("");
-    setSkipLoadingRole(role);
-    const testPassword = process.env.NEXT_PUBLIC_TEST_PASSWORD || "123456";
-    const emails: Record<string, string> = {
-      admin: "admin@tertiaryinfotech.com",
-      staff: "staff@tertiaryinfotech.com",
-      staff2: "staff2@tertiaryinfotech.com",
-    };
-    try {
-      const result = await signIn("credentials", {
-        email: emails[role],
-        password: testPassword,
-        redirect: false,
-      });
-      if (result?.error) {
-        setError("Invalid credentials. Make sure test accounts exist (run prisma seed).");
-        setSkipLoadingRole(null);
-      } else {
-        window.location.href = "/dashboard";
-      }
-    } catch {
-      setError("Skip login failed.");
-      setSkipLoadingRole(null);
     }
   };
 

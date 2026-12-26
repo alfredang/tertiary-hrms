@@ -169,12 +169,12 @@ export function GmailCredentialsCard({
           ...(form.refreshToken.trim() && { GMAIL_REFRESH_TOKEN: form.refreshToken.trim() }),
         }),
       });
-      if (!res.ok) throw new Error("Failed to save");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "Failed to save credentials");
       toast({ title: "Credentials saved", description: "Gmail credentials updated." });
       setEditing(false);
       router.refresh();
-    } catch {
-      toast({ title: "Error", description: "Failed to save credentials", variant: "destructive" });
+    } catch (e) {
+      toast({ title: "Error", description: e instanceof Error ? e.message : "Failed to save credentials", variant: "destructive" });
     } finally {
       setSaving(false);
     }
@@ -406,18 +406,8 @@ export function GmailCredentialsCard({
           ) : (
             <div className="flex items-center gap-2">
               <p className="flex-1 text-white font-mono text-sm bg-gray-900 rounded-md px-3 py-2 border border-gray-800 break-all">
-                {clientId ? (visible.clientId ? clientId : mask(clientId)) : <span className="text-gray-500">Not set</span>}
+                {clientId ? mask(clientId) : <span className="text-gray-500">Not set</span>}
               </p>
-              {clientId && (
-                <button
-                  type="button"
-                  onClick={() => toggleVisible("clientId")}
-                  className="p-2 text-gray-400 hover:text-white transition-colors"
-                  aria-label={visible.clientId ? "Hide Client ID" : "Show Client ID"}
-                >
-                  {visible.clientId ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              )}
             </div>
           )}
         </div>
@@ -445,22 +435,13 @@ export function GmailCredentialsCard({
           ) : (
             <div className="flex items-center gap-2">
               <p className="flex-1 text-white font-mono text-sm bg-gray-900 rounded-md px-3 py-2 border border-gray-800 break-all">
-                {clientSecret ? (visible.clientSecret ? clientSecret : mask(clientSecret)) : <span className="text-gray-500">Not set</span>}
+                {clientSecret ? mask(clientSecret) : <span className="text-gray-500">Not set</span>}
               </p>
-              {clientSecret && (
-                <button
-                  type="button"
-                  onClick={() => toggleVisible("clientSecret")}
-                  className="p-2 text-gray-400 hover:text-white transition-colors"
-                  aria-label={visible.clientSecret ? "Hide Client Secret" : "Show Client Secret"}
-                >
-                  {visible.clientSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              )}
             </div>
           )}
         </div>
 
+        {editing && <p className="text-xs text-gray-500">Saved values are hidden. Leave a field as it is to keep it, or clear it and enter the whole new value.</p>}
         {editing && (
           <Button
             onClick={handleSave}
@@ -497,18 +478,8 @@ export function GmailCredentialsCard({
           ) : (
             <div className="flex items-center gap-2">
               <p className="flex-1 text-white font-mono text-sm bg-gray-900 rounded-md px-3 py-2 border border-gray-800 break-all">
-                {form.refreshToken ? (visible.refreshToken ? form.refreshToken : mask(form.refreshToken)) : <span className="text-gray-500">Not set</span>}
+                {form.refreshToken ? mask(form.refreshToken) : <span className="text-gray-500">Not set</span>}
               </p>
-              {form.refreshToken && (
-                <button
-                  type="button"
-                  onClick={() => toggleVisible("refreshToken")}
-                  className="p-2 text-gray-400 hover:text-white transition-colors"
-                  aria-label={visible.refreshToken ? "Hide Refresh Token" : "Show Refresh Token"}
-                >
-                  {visible.refreshToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              )}
             </div>
           )}
           <Button

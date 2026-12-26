@@ -66,7 +66,8 @@ COPY --from=builder /app/.next/static ./.next/static
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
-# Copy Prisma CLI + schema engine so db push can run at container startup
+# Prisma CLI + schema engine, for running it by hand. Starting the container never changes the database
+# schema: apply a schema change first, with prisma/changes/*.sql or `npm run db:push` after a preview.
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 COPY --from=builder /app/node_modules/@prisma/engines ./node_modules/@prisma/engines
 
@@ -97,4 +98,4 @@ ENV HOSTNAME="0.0.0.0"
 
 # Run as root so we can fix the uploads volume permissions (Coolify mounts volumes as root).
 # After fixing perms we exec the server as the unprivileged nextjs user.
-CMD ["sh", "-c", "mkdir -p /app/uploads && chown nextjs:nodejs /app/uploads && chmod 750 /app/uploads; node_modules/.bin/prisma db push --accept-data-loss --skip-generate 2>&1 || echo '[startup] db push failed (non-fatal), starting server anyway'; exec su-exec nextjs node server.js"]
+CMD ["sh", "-c", "mkdir -p /app/uploads && chown nextjs:nodejs /app/uploads && chmod 750 /app/uploads; exec su-exec nextjs node server.js"]
