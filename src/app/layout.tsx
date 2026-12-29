@@ -35,9 +35,10 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: "black-translucent",
       title: "TIA HRMS",
     },
+    // Raise ?v= (here, in manifest.json and notification-bell.tsx) when the icon changes, or browsers keep the old one.
     icons: {
-      icon: "/favicon.ico",
-      apple: "/icons/apple-touch-icon.png",
+      icon: "/favicon.ico?v=2",
+      apple: "/icons/apple-touch-icon.png?v=2",
     },
   };
 }

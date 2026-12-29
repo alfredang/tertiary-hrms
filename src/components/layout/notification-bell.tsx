@@ -143,7 +143,7 @@ export function NotificationBell({ viewAs = "admin" }: BellProps) {
     if (Notification.permission !== "granted") return;
     const notif = new Notification(n.title, {
       body: n.message,
-      icon: "/favicon.ico",
+      icon: "/favicon.ico?v=2",
       tag: n.id, // prevents duplicate popups for the same notification
     });
     notif.onclick = () => {
